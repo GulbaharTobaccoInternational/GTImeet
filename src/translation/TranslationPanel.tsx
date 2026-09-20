@@ -1,14 +1,16 @@
-import {memo,useLayoutEffect,useRef,useState,type PointerEvent,type CSSProperties} from 'react';
+import {memo,useLayoutEffect,useMemo,useRef,useState,type PointerEvent,type CSSProperties} from 'react';
 import {ArrowDown,ChevronDown,Languages,X} from 'lucide-react';
-import {languages,type Caption} from '../../shared/types';
+import {languages,type Caption,type Participant} from '../../shared/types';
 import type {CaptionTurn} from '../../shared/turns';
 import {snapSheet,type SheetSnap} from './sheet';
+import {participantColors,neutralParticipantColor} from './participant-colors';
 import {latency} from './latency';
 function languageName(code?:string){if(!code||code==='auto')return 'Detected speech';return languages.find(x=>x.code===code||x.name.toLowerCase()===code.toLowerCase())?.name||code;}
-const Message=memo(function Message({entry,self}:{entry:CaptionTurn;self:boolean}){const mixed=entry.chunks.some(x=>x.language!==entry.language);useLayoutEffect(()=>{if(!entry.text)return;const frame=requestAnimationFrame(()=>{for(const chunk of entry.chunks)if(chunk.text)latency('client_rendered',`${chunk.participantId}:${chunk.id}`,{requestId:chunk.requestId,...chunk.timing,final:chunk.final,target:chunk.language})});return()=>cancelAnimationFrame(frame);},[entry.text,entry.requestId,entry.final]);return <article className={`translation-message ${self?'self':''} ${entry.final?'final':'interim'}`} data-turn={`${entry.participantId}:${entry.id}`} data-final={entry.final} data-language={entry.language} data-segments={entry.chunks.length}><div className="translation-message-meta"><span className="translation-avatar" aria-hidden="true">{entry.speaker.slice(0,1)}</span><strong>{entry.speaker}{self&&<small> You</small>}</strong><time dateTime={new Date(entry.at).toISOString()}>{new Date(entry.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</time></div><div className="translation-language">{languageName(entry.sourceLanguage)} <span aria-hidden="true">→</span> {mixed?'Updating language…':languageName(entry.language)}</div><p lang={entry.language} dir={languages.find(l=>l.code===entry.language)?.rtl?'rtl':'auto'}>{mixed?entry.chunks.map(chunk=><span className="translation-language-chunk" key={chunk.id} lang={chunk.language}><small>{languageName(chunk.language)}</small>{chunk.text||'Translating…'}</span>):entry.text||'Listening…'}{!entry.final&&<span className="translation-live-dot" aria-label="Interim translation"/>}</p>{entry.pending&&<small className="translation-block-status">{entry.chunks.filter(x=>!x.final).length>1?'Catching up…':'Translating…'}</small>}{entry.original&&<details className="translation-original"><summary>Show original</summary><p dir="auto">{entry.original}</p></details>}</article>});
+const Message=memo(function Message({entry,self,visible,color}:{entry:CaptionTurn;self:boolean;visible:boolean;color:typeof neutralParticipantColor}){const mixed=entry.chunks.some(x=>x.language!==entry.language);useLayoutEffect(()=>{if(!visible||!entry.text)return;const frame=requestAnimationFrame(()=>{for(const chunk of entry.chunks)if(chunk.text)latency('client_rendered',`${chunk.participantId}:${chunk.id}`,{requestId:chunk.requestId,...chunk.timing,final:chunk.final,target:chunk.language})});return()=>cancelAnimationFrame(frame);},[entry.text,entry.requestId,entry.final,visible]);return <article className={`translation-message ${self?'self':''} ${entry.final?'final':'interim'}`} style={{'--speaker-accent':color.accent,'--speaker-tint':color.tint} as CSSProperties} data-speaker-id={entry.participantId} data-turn={`${entry.participantId}:${entry.id}`} data-final={entry.final} data-language={entry.language} data-segments={entry.chunks.length}><div className="translation-message-meta"><span className="translation-avatar" aria-hidden="true">{entry.speaker.slice(0,1)}</span><strong>{entry.speaker}{self&&<small> You</small>}</strong><time dateTime={new Date(entry.at).toISOString()}>{new Date(entry.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</time></div><div className="translation-language">{languageName(entry.sourceLanguage)} <span aria-hidden="true">→</span> {mixed?'Updating language…':languageName(entry.language)}</div><p lang={entry.language} dir={languages.find(l=>l.code===entry.language)?.rtl?'rtl':'auto'}>{mixed?entry.chunks.map(chunk=><span className="translation-language-chunk" key={chunk.id} lang={chunk.language}><small>{languageName(chunk.language)}</small>{chunk.text||'Translating…'}</span>):entry.text||'Listening…'}{!entry.final&&<span className="translation-live-dot" aria-label="Interim translation"/>}</p>{entry.pending&&<small className="translation-block-status">{entry.chunks.filter(x=>!x.final).length>1?'Catching up…':'Translating…'}</small>}{entry.original&&<details className="translation-original"><summary>Show original</summary><p dir="auto">{entry.original}</p></details>}</article>});
 
 type PanelProps = {
   entries: CaptionTurn[];
+  participants?: Participant[];
   language: string;
   onLanguage: (language: string) => void;
   onClose: () => void;
@@ -23,7 +25,8 @@ type PanelProps = {
   onSnap: (snap: SheetSnap) => void;
 };
 
-export function TranslationPanel({entries, language, onLanguage, onClose, participantId, status, open, sheet, snap, availableHeight, height, onDrag, onSnap}: PanelProps) {
+export function TranslationPanel({entries, participants=[], language, onLanguage, onClose, participantId, status, open, sheet, snap, availableHeight, height, onDrag, onSnap}: PanelProps) {
+  const colors=useMemo(()=>participantColors(participants),[participants]);
   const [width, setWidth] = useState(() => Math.max(320, Math.min(420, Number(localStorage.getItem('gti.translationWidth')) || 360)));
   const scroll = useRef<HTMLDivElement>(null);
   const following = useRef(true);
@@ -114,7 +117,7 @@ export function TranslationPanel({entries, language, onLanguage, onClose, partic
     <header className="translation-panel-header">
       <div><Languages size={17}/><h2>Live Translation</h2></div>
       <span className="translation-language-select"><select aria-label="Live translation language" value={language} onChange={event => onLanguage(event.target.value)}>{languages.map(l => <option key={l.code} value={l.code}>{l.name}</option>)}</select><ChevronDown size={13}/></span>
-      <button onClick={onClose} aria-label="Close live translation panel" title="Collapse live translation"><X size={18}/></button>
+      <button onClick={onClose} aria-label="Close live translation panel" data-tooltip="Collapse translation history"><X size={18}/></button>
     </header>
     <div className="translation-panel-preferences"><span className="translation-feed-status"><i className={/catching|connect|Waiting/.test(status) ? 'waiting' : ''}/>{status === 'Live translation on' ? 'Live' : status}</span></div>
     <div className="translation-scroll" ref={scroll} tabIndex={0} aria-label="Translated conversation"
@@ -129,7 +132,7 @@ export function TranslationPanel({entries, language, onLanguage, onClose, partic
         following.current = !touching.current && element.scrollHeight - element.scrollTop - element.clientHeight < 24;
         if (following.current) setUnread(false);
       }}>
-      {entries.length ? entries.map(entry => <Message key={`${entry.participantId}:${entry.id}`} entry={entry} self={entry.participantId === participantId}/>) : <div className="translation-empty"><h3>Your conversation, translated.</h3><p>Speak to see live translations here.</p></div>}
+      {entries.length ? entries.map(entry => <Message key={`${entry.participantId}:${entry.id}`} entry={entry} visible={open} color={colors[entry.participantId]||neutralParticipantColor} self={entry.participantId === participantId}/>) : <div className="translation-empty"><h3>Your conversation, translated.</h3><p>Speak to see live translations here.</p></div>}
     </div>
     {unread && <button className="new-translations" onClick={() => {following.current = true; followLatest();}}><ArrowDown size={14}/>New translations</button>}
     <div className="translation-panel-note">Live wording may refine as the speaker continues.</div>

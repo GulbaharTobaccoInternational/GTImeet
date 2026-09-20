@@ -131,3 +131,22 @@
  .meeting-shell[data-layout] .floating-videos .video-name{font-size:8px;left:2px;bottom:2px;padding:2px}
  .meeting-shell[data-layout] .floating-videos .video-avatar>span{width:22px;height:22px;font-size:12px}
 }
+
+/* Stable, restrained speaker accents supplement the visible names and initials. */
+.meeting-shell .translation-message{border-left:3px solid var(--speaker-accent,#b9c3d2);padding-left:11px;margin-top:10px}
+.meeting-shell .translation-message .translation-avatar{display:grid;background:var(--speaker-tint);color:var(--speaker-accent);width:25px;height:25px;font-size:12px}
+.meeting-shell .translation-message-meta strong{color:var(--speaker-accent)}
+.translation-toggle{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;padding:4px 9px;border:1px solid #53647b;border-radius:16px;background:#242f3f;color:#e5ebf5;cursor:pointer;font:inherit;white-space:nowrap;flex:none}
+.translation-toggle b{font-size:10px;font-weight:650;padding:2px 5px;border-radius:6px;background:#b2cbb61a;color:#b2cbb6}
+.translation-toggle[aria-checked=false] b{background:#ffffff0d;color:#c0c8d4}
+.translation-toggle:focus-visible{outline:2px solid #b7cff1;outline-offset:3px}
+.meeting-shell .translation-indicator{max-width:100%;min-width:0}
+.meeting-shell .translation-indicator>span{min-width:0;max-width:480px}
+@media(pointer:coarse){.translation-toggle{min-height:44px}}
+/* Keep the personal switch beside call controls in short landscape windows. */
+@media(max-height:520px) and (min-width:600px){
+ .meeting-shell[data-layout] .meeting-bottom{flex-direction:row;align-items:center;justify-content:center;gap:10px}
+ .meeting-shell[data-layout] .translation-indicator{flex-direction:column;gap:2px;max-width:190px;flex:0 1 190px}
+ .meeting-shell[data-layout] .translation-indicator>span{max-width:100%}
+ .meeting-shell[data-layout] .call-controls{width:auto;flex:none}
+}

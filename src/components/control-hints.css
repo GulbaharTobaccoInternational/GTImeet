@@ -1,0 +1,3 @@
+.control-hint{position:fixed;z-index:300;max-width:min(260px,calc(100vw - 16px));padding:7px 10px;border:1px solid #4b586d;border-radius:7px;background:#263142;color:#f4f6fa;box-shadow:0 4px 16px #0003;font-size:12px;font-weight:500;line-height:1.4;pointer-events:none;animation:hint-in .12s ease}
+@keyframes hint-in{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.control-hint{animation:none}}
