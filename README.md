@@ -1,6 +1,8 @@
 # GTI Meet
 
-Live app: https://gti-meet.vinuvinayanofficial.workers.dev
+Live app: https://gti-meet.gti-global.workers.dev
+
+The account hostname change and its production checks are recorded in [HOSTNAME_CHANGE_VALIDATION.md](HOSTNAME_CHANGE_VALIDATION.md).
 
 A no-login video meeting and design-review application with independently translated captions, shared PDF/image presentation, annotation, snapshots and meeting minutes.
 

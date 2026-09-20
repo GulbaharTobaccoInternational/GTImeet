@@ -1,6 +1,6 @@
 # Responsive live translation validation
 
-Production: https://gti-meet.vinuvinayanofficial.workers.dev/
+Production: https://gti-meet.gti-global.workers.dev/
 
 Deployment: 588bbef5-73a0-4d31-98c8-75e2d671943f
 

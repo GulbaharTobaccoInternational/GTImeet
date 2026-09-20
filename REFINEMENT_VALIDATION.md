@@ -1,6 +1,6 @@
 # Focused production refinement — 19 September 2026
 
-Production: https://gti-meet.vinuvinayanofficial.workers.dev
+Production: https://gti-meet.gti-global.workers.dev
 
 ## Incident evidence
 

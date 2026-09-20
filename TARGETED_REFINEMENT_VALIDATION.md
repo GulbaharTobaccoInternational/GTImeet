@@ -1,6 +1,6 @@
 **Targeted refinement validation — 20 September 2026**
 
-Production: https://gti-meet.vinuvinayanofficial.workers.dev
+Production: https://gti-meet.gti-global.workers.dev
 
 Release: a80b0aac-3c05-4221-aadd-e460e0f4ecbb. Deployed 2026-09-20T13:51:00.761Z.
 

@@ -2,7 +2,7 @@
 
 # Live translation upgrade
 
-Production: https://gti-meet.vinuvinayanofficial.workers.dev
+Production: https://gti-meet.gti-global.workers.dev
 
 Deployed version: `4a34874f-43a6-47b7-b753-1286018f1f0f`.
 

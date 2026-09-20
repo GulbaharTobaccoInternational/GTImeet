@@ -2,7 +2,7 @@
 
 # Production incident repair — 18 September 2026
 
-Production: https://gti-meet.vinuvinayanofficial.workers.dev
+Production: https://gti-meet.gti-global.workers.dev
 
 Deployed Worker version: `7698687e-6c31-42ac-9b82-783dedad1c8c`.
 

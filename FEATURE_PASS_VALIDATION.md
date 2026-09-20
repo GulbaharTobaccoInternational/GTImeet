@@ -1,7 +1,7 @@
 # Conversation and participation feature pass
 
 Baseline: `f149490`, tagged `baseline-feature-pass-2026-09-20` before changes.
-Production: https://gti-meet.vinuvinayanofficial.workers.dev/
+Production: https://gti-meet.gti-global.workers.dev/
 Deployed version: `3b36d079-3e38-4d88-9982-ad121557aa21` (20 September 2026).
 
 Status: the requested features are implemented and their functional acceptance checks pass. Complete production sign-off is **blocked by the Cloudflare Workers Free CPU limit**; the sustained speech test below failed. This report does not claim that long calls are reliable on the current plan.
