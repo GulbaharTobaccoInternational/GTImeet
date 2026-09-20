@@ -1,10 +1,11 @@
+import {participantStyle,type ParticipantColor} from '../translation/participant-colors';
 import {useEffect,useRef,useState} from 'react';
 import {Check,Trash2,X} from 'lucide-react';
-export function InlineNote({text,readOnly,onSave,onCancel,onDelete}:{text:string;readOnly:boolean;onSave:(text:string)=>Promise<void>;onCancel:()=>void;onDelete?:()=>Promise<void>}){
+export function InlineNote({text,readOnly,onSave,onCancel,onDelete,author,color}:{text:string;author?:string;color?:ParticipantColor;readOnly:boolean;onSave:(text:string)=>Promise<void>;onCancel:()=>void;onDelete?:()=>Promise<void>}){
  const [value,setValue]=useState(text),[busy,setBusy]=useState(false),[error,setError]=useState('');const holder=useRef<HTMLDivElement>(null),finished=useRef(false);
  async function save(){if(finished.current)return;if(readOnly||!value.trim()){finished.current=true;onCancel();return;}finished.current=true;setBusy(true);try{await onSave(value.trim())}catch(err){finished.current=false;setBusy(false);setError((err as Error).message)}}
  useEffect(()=>{const outside=(event:PointerEvent)=>{if(!holder.current?.contains(event.target as Node))void save()};document.addEventListener('pointerdown',outside,true);return()=>document.removeEventListener('pointerdown',outside,true)},[value,readOnly]);
  return <div className="inline-note" ref={holder} onPointerDown={e=>e.stopPropagation()} onKeyDown={e=>{e.stopPropagation();if(e.key==='Escape'){finished.current=true;onCancel()}else if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();void save()}}}>
- {readOnly?<p>{value}</p>:<textarea autoFocus aria-label="Inline annotation text" placeholder="Add a note…" value={value} maxLength={500} onChange={e=>setValue(e.target.value)} disabled={busy}/>}
+ {author&&<div className="annotation-author" style={participantStyle(color,true)}><i>{author.slice(0,1)}</i>{author}</div>}{readOnly?<p>{value}</p>:<textarea autoFocus aria-label="Inline annotation text" placeholder="Add a note…" value={value} maxLength={500} onChange={e=>setValue(e.target.value)} disabled={busy}/>}
  <div className="inline-note-actions"><small>{readOnly?'Shared comment':'Enter to save · Esc to cancel'}</small>{!readOnly&&<button aria-label="Save annotation" disabled={busy} onClick={()=>void save()}><Check size={14}/></button>}{onDelete&&<button aria-label="Delete annotation" disabled={busy} onClick={()=>{finished.current=true;void onDelete().catch(err=>{finished.current=false;setBusy(false);setError(err.message)})}}><Trash2 size={14}/></button>}<button aria-label="Close annotation" onClick={()=>{finished.current=true;onCancel()}}><X size={14}/></button></div>{error&&<small role="alert">{error}</small>}</div>
 }

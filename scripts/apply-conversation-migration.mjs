@@ -1,0 +1,2 @@
+import {readFileSync} from 'node:fs';import {env as e} from './env.mjs';
+const response=await fetch(`https://api.supabase.com/v1/projects/${e.SUPABASE_PROJECT_REF}/database/query`,{method:'POST',headers:{Authorization:`Bearer ${e.SUPABASE_ACCESS_TOKEN}`,'Content-Type':'application/json'},body:JSON.stringify({query:readFileSync('migrations/007_conversation_participation.sql','utf8')})});if(!response.ok)throw new Error('Refinement migration HTTP '+response.status);console.log('PASS typed-message records, raised-hand state and compatible turn view applied');

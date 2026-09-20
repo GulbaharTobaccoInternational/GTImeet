@@ -5,7 +5,8 @@ function measure() {
   const viewport = window.visualViewport;
   return {
     layout: translationLayout(window.innerWidth, window.innerHeight),
-    height: viewport?.height ?? window.innerHeight,
+    // WebKit can briefly report a visual viewport taller than its hit-test viewport.
+    height: Math.min(viewport?.height ?? window.innerHeight, document.documentElement.clientHeight || window.innerHeight),
     top: viewport?.offsetTop ?? 0,
   };
 }

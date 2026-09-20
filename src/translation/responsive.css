@@ -150,3 +150,33 @@
  .meeting-shell[data-layout] .translation-indicator>span{max-width:100%}
  .meeting-shell[data-layout] .call-controls{width:auto;flex:none}
 }
+/* Conversation keeps independent speech and text preferences in the existing panel. */
+.conversation-preferences{display:flex;gap:6px;padding:4px 14px 6px;flex-wrap:wrap;flex:none}
+.conversation-preferences button{display:flex;align-items:center;justify-content:space-between;gap:7px;flex:1;min-height:34px;padding:5px 8px;border:1px solid #ffffff1f;border-radius:7px;background:#ffffff05;color:#c7cedb;font-size:10px;white-space:nowrap}
+.conversation-preferences button b{font-size:10px;color:#d9e5ff}.conversation-preferences button[aria-checked=false] b{color:#9ba5b7}
+.conversation-composer{display:flex;align-items:flex-end;gap:8px;padding:10px 14px 12px;border-top:1px solid #ffffff12;flex:none;background:#141b2a}
+.conversation-composer textarea{resize:none;min-width:0;flex:1;min-height:44px;max-height:96px;padding:11px 10px;background:#ffffff07;color:#edf1f8;border:1px solid #ffffff24;border-radius:8px;font:inherit;font-size:16px;line-height:20px}
+.conversation-composer button{min-height:44px;padding:0 13px;border-radius:8px;background:#d9e5ff;color:#17263f;font-size:12px;font-weight:650;border:0}.conversation-composer button:disabled{opacity:.4}
+.translation-message{border-left:3px solid var(--speaker-accent);background:var(--speaker-tint);transition:background-color .45s ease,border-color .45s ease}
+.translation-message p{color:var(--speaker-text)}.translation-message[data-active=true]{background:var(--speaker-active-tint);border-left-width:4px}
+.translation-message .translation-original p{color:#c2c9d6}.translation-message .translation-language,.translation-message time,.translation-message small{color:#9da7b9}
+.message-retry{font-size:11px;color:#f0cda2;background:transparent;border:0;padding:7px 0;text-align:left;min-height:32px}
+.video-avatar>span{color:var(--speaker-accent);background:var(--speaker-tint)}.video-tile.speaking{border-color:var(--speaker-accent);box-shadow:inset 0 0 0 1px var(--speaker-accent)}.speaking-bars i{background:var(--speaker-accent)}
+.video-name>span{color:var(--speaker-text)}.tile-participation{position:absolute;top:12px;left:12px;display:flex;gap:6px;color:var(--speaker-text)}.tile-participation>span{display:flex;gap:6px;align-items:center;background:#182235ec;border:1px solid var(--speaker-accent);border-radius:8px;padding:5px 8px;font-size:23px}.tile-participation small{font-size:11px}.tile-reaction{font-size:30px!important}.small .tile-participation{top:5px;left:5px}.small .tile-participation small{display:none}
+.manual-reactions{display:flex;gap:8px}.manual-reactions .button{min-height:44px}.participant-list .person-avatar{background:var(--speaker-tint);color:var(--speaker-accent)}.participant-list>div>span:nth-child(2){color:var(--speaker-text)}.hand-indicator{padding:6px;background:var(--speaker-tint);border-radius:6px}
+.record-participants>span{color:var(--speaker-text)}.record-participants i{background:var(--speaker-tint);color:var(--speaker-accent)}.transcript-segment{border-left:3px solid var(--speaker-accent);background:var(--speaker-tint);padding:16px}.transcript-segment .segment-meta strong,.transcript-segment p{color:var(--speaker-text)}
+@media(max-width:799px){.conversation-preferences{padding:0 12px 3px}.conversation-preferences button{min-height:32px;font-size:10px}.conversation-composer{padding:6px 12px;gap:6px}.translation-panel-preferences{padding-top:2px!important;padding-bottom:3px!important}.translation-panel-header{min-height:40px!important}.translation-panel-header h2{font-size:14px}.translation-language-select{max-width:133px}}
+@media(prefers-reduced-motion:reduce){.translation-message{transition:none}}
+.annotation-author{display:flex;gap:6px;align-items:center;color:var(--speaker-accent);font-size:11px;margin-bottom:6px}.annotation-author i{display:grid;place-items:center;width:20px;height:20px;font-style:normal;border-radius:50%;background:var(--speaker-tint);color:var(--speaker-accent)}
+
+.translation-message{padding:12px 10px;margin-top:9px;border-radius:0 8px 8px 0}.typed-source+.translation-message p{margin-top:8px}.translation-message .typed-source{padding-bottom:8px;border-bottom:1px solid #ffffff12}
+.translation-message.self .translation-avatar{background:var(--speaker-tint);color:var(--speaker-accent)}.translation-message.interim>p{color:var(--speaker-text)}
+.meeting-shell .video-grid[data-count="3"],.meeting-shell .video-grid[data-count="4"]{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
+.meeting-shell .video-grid[data-count="5"],.meeting-shell .video-grid[data-count="6"],.meeting-shell .video-grid[data-count="7"],.meeting-shell .video-grid[data-count="8"]{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr))}
+.participant-toast{border-left:3px solid var(--speaker-accent);color:var(--speaker-text);background:linear-gradient(var(--speaker-tint),var(--speaker-tint)),#182235}
+@media(max-width:799px){.meeting-shell[data-sheet-state=expanded] .video-grid[data-count="4"] .video-avatar>span{width:24px;height:24px;font-size:11px}.meeting-shell[data-sheet-state=expanded] .video-grid[data-count="4"] .video-name{font-size:9px;bottom:3px;left:4px}}
+.translation-panel[data-compact=true] .translation-sheet-grip{height:20px}.translation-panel[data-compact=true] .translation-panel-preferences{display:none}.conversation-composer[hidden]{display:none}.translation-panel[data-peek=true] .translation-scroll{padding-bottom:0}
+.conversation-settings-dialog .conversation-preferences{padding:0;display:flex;flex-direction:column}.conversation-settings-dialog .conversation-preferences button{min-height:44px;background:#f0f3f8;border-color:#dde3ed;color:#28344a;font-size:13px}.conversation-settings-dialog .conversation-preferences button b{color:#315da7}.conversation-settings-dialog .conversation-preferences button[aria-checked=false] b{color:#6b7280}
+.new-translations{bottom:74px}
+.meeting-shell[data-layout=sheet] .video-grid[data-count="3"],.meeting-shell[data-layout=sheet] .video-grid[data-count="4"]{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
+.meeting-shell[data-layout=sheet] .video-grid[data-count="5"],.meeting-shell[data-layout=sheet] .video-grid[data-count="6"],.meeting-shell[data-layout=sheet] .video-grid[data-count="7"],.meeting-shell[data-layout=sheet] .video-grid[data-count="8"]{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr))}

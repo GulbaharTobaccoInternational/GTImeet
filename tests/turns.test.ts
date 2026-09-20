@@ -7,3 +7,4 @@ describe('Canonical speaker turns',()=>{
  it('preserves finalized chunks when the live interim grows',()=>{const turns=captionTurns([chunk('stable'),chunk('growing','a',false)]);expect(turns).toHaveLength(1);expect(turns[0]).toMatchObject({text:'stable\ngrowing',pending:true,final:false});expect(turns[0].chunks[0].final).toBe(true)});
  it('groups saved canonical chunks using the same boundaries',()=>{const rows=[['1','a'],['2','a'],['3','b'],['4','a']].map(([id,participant_id])=>({id,participant_id,original:id,translations:{en:id}} as Segment));expect(transcriptTurns(rows).map(x=>x.original)).toEqual(['1\n2','3','4'])});
 });
+it('separates typed messages from speech without fragmenting continuous speech',()=>{const input=[chunk('1'),chunk('2'),{...chunk('3'),messageType:'typed' as const},chunk('4')];expect(captionTurns(input).map(x=>x.chunks.length)).toEqual([2,1,1]);});
