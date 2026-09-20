@@ -1,0 +1,7 @@
+import {readFileSync,writeFileSync} from 'node:fs';
+import {env as e} from './env.mjs';
+const results=[];
+for(const [code,language] of [['hi','Hindi'],['ml','Malayalam'],['ps','Pashto'],['kk','Kazakh'],['ar','Arabic']]){const pcm=readFileSync(`.local/fixtures/${code}.pcm`);const h=Buffer.alloc(44);h.write('RIFF');h.writeUInt32LE(36+pcm.length,4);h.write('WAVE',8);h.write('fmt ',12);h.writeUInt32LE(16,16);h.writeUInt16LE(1,20);h.writeUInt16LE(1,22);h.writeUInt32LE(24000,24);h.writeUInt32LE(48000,28);h.writeUInt16LE(2,32);h.writeUInt16LE(16,34);h.write('data',36);h.writeUInt32LE(pcm.length,40);
+const form=new FormData();form.append('file',new Blob([h,pcm],{type:'audio/wav'}),'speech.wav');form.append('model','gpt-transcribe');form.append('prompt',`A marketing design review in ${language}. Terms include the company logo, packaging, artwork, colours and printing. Transcribe only speech actually present.`);if(!['ps','ml'].includes(code))form.append('languages[]',code);
+const started=Date.now();const r=await fetch('https://api.openai.com/v1/audio/transcriptions',{method:'POST',headers:{Authorization:`Bearer ${e.OPENAI_API_KEY}`},body:form});const data=await r.json();results.push({code,language,status:r.status,elapsedMs:Date.now()-started,text:data.text,error:data.error?.code});console.log(results.at(-1));}
+writeFileSync('.local/final-transcription-report.json',JSON.stringify(results,null,2));

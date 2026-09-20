@@ -1,0 +1,31 @@
+import {useEffect, useLayoutEffect, useRef, useState} from 'react';
+import {languages, type Caption} from '../../shared/types';
+import {captionTail} from './sheet';
+
+export function CompactCaptions({captions, visible}: {captions: Caption[]; visible: boolean}) {
+  // Use the latest individual speech chunk, never the beginning of a long speaker turn.
+  const latest = captions.filter(c => c.text.trim()).reduce<Caption | undefined>((last, c) => !last || c.at > last.at ? c : last, undefined);
+  const [fresh, setFresh] = useState(false);
+  const text = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => {
+    const element = text.current;
+    if (!element) return;
+    // Keep the last two rendered lines visible, including the newest words.
+    const revealLatest = () => {element.scrollTop = element.scrollHeight;};
+    revealLatest();
+    const observer = new ResizeObserver(revealLatest);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [visible, latest?.text]);
+  useEffect(() => {
+    const age = Date.now() - (latest?.updatedAt || latest?.at || 0);
+    setFresh(age < 14000);
+    const timer = setTimeout(() => setFresh(false), Math.max(0, 14000 - age));
+    return () => clearTimeout(timer);
+  }, [latest?.id, latest?.text, latest?.updatedAt]);
+  if (!visible || !latest) return null;
+  return <div className={`compact-captions ${fresh ? 'is-current' : ''}`} aria-hidden={!fresh} data-caption-id={latest.id}>
+    <span className="compact-caption-speaker">{latest.speaker}</span>
+    <p ref={text} lang={latest.language} dir={languages.find(l => l.code === latest.language)?.rtl ? 'rtl' : 'auto'}>{captionTail(latest.text)}</p>
+  </div>;
+}

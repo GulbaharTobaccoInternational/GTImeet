@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+.setup.env
+.wrangler/
+.sites-runtime/
+test-results/
+playwright-report/
+.local/
+.DS_Store
+public/pdf/
+*.tsbuildinfo

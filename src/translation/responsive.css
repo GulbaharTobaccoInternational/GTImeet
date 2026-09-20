@@ -1,0 +1,133 @@
+/* Translation occupies layout space at every viewport size. */
+.meeting-shell{position:fixed;inset:0;min-height:0;height:100dvh;width:100%;padding-top:env(safe-area-inset-top,0px)}
+.meeting-workspace{overflow:hidden}
+.meeting-stage{overflow:hidden}
+.translation-panel{width:var(--translation-width,360px);flex:0 0 var(--translation-width,360px);min-height:0;min-width:0;isolation:isolate}
+.translation-panel[hidden]{display:none}
+.translation-panel-header{padding:12px 16px 4px;gap:8px;flex-wrap:wrap}
+.translation-panel-header>div{gap:7px;flex:1;min-width:135px}
+.translation-panel-header>button{height:44px;width:44px;flex:none}
+.translation-language-select{min-height:44px}
+.translation-language-select select{font-size:13px;min-height:44px;max-width:100px;cursor:pointer}
+.translation-panel-preferences{padding:0 16px 10px}
+.translation-feed-status{max-width:none;text-align:left;font-size:11px}
+.translation-scroll{padding:0 16px 16px;touch-action:pan-y;scrollbar-gutter:stable}
+.translation-message{padding:13px 0;border-bottom-color:#ffffff0f}
+.translation-message-meta strong{font-size:13px}
+.translation-message-meta time{font-size:11px;color:#99a7ba}
+.translation-message>p{font-size:15px;line-height:1.6}
+.translation-language{margin:5px 0 8px;font-size:11px;color:#93a2ba}
+.translation-avatar{display:none}
+.translation-original summary{font-size:11px;padding:4px 0}
+.translation-empty{padding:25px 12px}
+.translation-empty h3{margin:0 0 8px;font-size:15px}
+.translation-empty p{font-size:14px}
+.translation-panel-note{font-size:10px;padding:8px}
+.new-translations{bottom:38px;font-size:13px;min-height:44px;padding:8px 14px;z-index:3}
+.translation-sheet-grip{display:none}
+.translation-history-control .translation-button-live{position:absolute;right:9px;top:8px;width:5px;height:5px;border-radius:50%;background:#95d4b0;box-shadow:0 0 0 2px #202630}
+.compact-captions{position:absolute;z-index:28;bottom:12px;left:50%;transform:translateX(-50%);width:max-content;max-width:min(640px,calc(100% - 28px));padding:8px 14px 10px;border:1px solid #ffffff10;border-radius:10px;background:#101720cf;backdrop-filter:blur(8px);color:#f4f7fb;pointer-events:none;opacity:0;transition:opacity .35s ease}
+.compact-captions.is-current{opacity:1}
+.compact-caption-speaker{display:block;font-size:10px;line-height:1.4;color:#c6d0dd;margin-bottom:2px}
+.compact-captions p{font-size:17px;line-height:1.4;margin:0;overflow:hidden;overflow-wrap:anywhere;display:block;max-height:2.8em;text-wrap:pretty}
+.overlay-caption-setting{display:flex;align-items:center;gap:12px;padding:8px 0}
+.overlay-caption-setting input{width:20px;height:20px;flex:none;accent-color:#5676ce}
+.overlay-caption-setting span{font-size:14px;line-height:1.5}
+.overlay-caption-setting small{display:block;font-size:12px;font-weight:400;color:#7c8ba3}
+/* Dialogs share the keyboard-aware visible viewport with the call. */
+.modal-content{max-height:calc(var(--meeting-visible-height,100dvh) - 32px);top:calc(var(--meeting-visible-top,0px) + var(--meeting-visible-height,100dvh)/2)}
+.meeting-shell[data-layout=side] .meeting-workspace{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));gap:16px}
+.meeting-shell[data-layout=side] .meeting-bottom{padding-bottom:max(14px,env(safe-area-inset-bottom,0px));min-height:0}
+.meeting-shell[data-layout=sheet] .meeting-header{height:52px;padding:0 max(12px,env(safe-area-inset-right,0px)) 0 max(12px,env(safe-area-inset-left,0px));gap:14px}
+.meeting-shell[data-layout=sheet] .meeting-header .brand{font-size:17px;gap:7px}
+.meeting-shell[data-layout=sheet] .meeting-header .brand-mark{width:28px;height:28px;border-radius:8px}
+.meeting-shell[data-layout=sheet] .meeting-heading{min-width:0;flex:1}
+.meeting-shell[data-layout=sheet] .meeting-heading>span:first-child{display:none}
+.meeting-shell[data-layout=sheet] .meeting-code{white-space:nowrap;font-size:10px}
+.meeting-shell[data-layout=sheet] .connection{gap:5px;font-size:10px}
+.meeting-shell[data-layout=sheet] .connection>span:nth-child(2){display:none}
+.meeting-shell[data-layout=sheet] .meeting-timer{margin-left:0}
+.meeting-shell[data-layout=sheet] .meeting-workspace{flex-direction:column;gap:0;padding:0 max(8px,env(safe-area-inset-right,0px)) 0 max(8px,env(safe-area-inset-left,0px))}
+.meeting-shell[data-layout=sheet] .meeting-stage{flex:1 1 0;width:100%;margin:0;min-height:0}
+.meeting-shell[data-layout=sheet] .video-grid{grid-template-columns:1fr;grid-template-rows:repeat(2,minmax(0,1fr));gap:8px;padding:2px}
+.meeting-shell[data-layout=sheet] .video-tile{min-height:0;border-radius:12px}
+.meeting-shell[data-layout=sheet] .video-tile video{object-fit:contain}
+.meeting-shell[data-layout=sheet] .video-name{font-size:11px;bottom:8px;left:8px}
+.meeting-shell[data-layout=sheet] .video-avatar>span{width:56px;height:56px;font-size:24px}
+.meeting-shell[data-layout=sheet][data-sheet-state=expanded] .video-grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:1fr}
+.meeting-shell[data-layout=sheet][data-sheet-state=expanded] .video-avatar>span{width:36px;height:36px;font-size:17px}
+.meeting-shell[data-layout=sheet] .translation-panel{position:relative;inset:auto;width:100%;flex:0 0 auto;max-height:80%;margin-top:8px;border-radius:17px 17px 10px 10px;border:1px solid #ffffff10;box-shadow:0 -4px 20px #0002;transition:height .22s cubic-bezier(.22,.8,.25,1)}
+.meeting-shell[data-layout=sheet][data-sheet-dragging=true] .translation-panel{transition:none}
+.meeting-shell[data-layout=sheet] .translation-sheet-grip{display:flex;position:relative;align-items:center;justify-content:center;flex:none;height:28px;cursor:ns-resize;touch-action:none;user-select:none;-webkit-user-select:none;outline-offset:-3px}
+.translation-sheet-grip>span:first-child{display:block;width:36px;height:4px;border-radius:6px;background:#718097}
+.sheet-grip-hint{position:absolute;right:13px;font-size:10px;color:#8493a8}
+.meeting-shell[data-layout=sheet] .translation-panel-header{padding:0 10px 0 14px;gap:5px;flex-wrap:nowrap}
+.meeting-shell[data-layout=sheet] .translation-panel-header h2{font-size:15px}
+.meeting-shell[data-layout=sheet] .translation-panel-header>div{gap:6px;min-width:0;flex:1}
+.meeting-shell[data-layout=sheet] .translation-panel-header>div>svg{display:none}
+.meeting-shell[data-layout=sheet] .translation-language-select select{font-size:16px;max-width:112px}
+.meeting-shell[data-layout=sheet] .translation-panel-preferences{padding:0 14px 7px}
+.meeting-shell[data-layout=sheet] .translation-scroll{padding:0 14px 16px}
+.meeting-shell[data-layout=sheet] .translation-message>p{font-size:16px;line-height:1.55}
+.meeting-shell[data-layout=sheet] .translation-message{padding:11px 0}
+.meeting-shell[data-layout=sheet] .translation-panel-note{display:none}
+.meeting-shell[data-layout=sheet] .new-translations{bottom:10px}
+.meeting-shell[data-layout=sheet] .meeting-bottom{min-height:0;padding:6px max(8px,env(safe-area-inset-right,0px)) max(8px,env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px));gap:5px}
+.meeting-shell[data-layout=sheet] .translation-indicator{font-size:10px;max-width:100%;text-align:center;min-height:15px}
+.meeting-shell[data-layout=sheet] .translation-indicator>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meeting-shell[data-layout=sheet] .call-controls{width:100%;max-width:460px;padding:4px;gap:0;justify-content:space-between;border-radius:14px}
+.meeting-shell[data-layout=sheet] .call-controls .control-divider{display:none}
+.meeting-shell[data-layout=sheet] .call-controls .control-pair{gap:0}
+.meeting-shell[data-layout=sheet] .call-controls .call-control{display:flex;width:44px;height:44px;min-width:44px;padding:0;margin:0;flex:none}
+.meeting-shell[data-layout=sheet] .call-control.labeled>span,.meeting-shell[data-layout=sheet] .leave-control>span{display:none}
+.meeting-shell[data-layout=sheet] .compact-captions{bottom:8px;max-width:calc(100% - 16px);padding:7px 11px 8px}
+.meeting-shell[data-layout=sheet] .compact-captions p{font-size:16px;line-height:1.4}
+.meeting-shell[data-layout=sheet] .presentation-header{min-height:44px;padding:3px 8px;flex:none;gap:4px}
+.meeting-shell[data-layout=sheet] .presentation-bottom{flex:none;flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;max-width:100%;min-height:44px;padding:3px;gap:6px;scrollbar-width:thin}
+.meeting-shell[data-layout=sheet] .presentation-bottom>div{flex:none}
+.meeting-shell[data-layout=sheet] .presentation-bottom .annotation-tools{order:0}
+.meeting-shell[data-layout=sheet] .presentation-bottom .icon-button{width:40px;height:40px}
+.meeting-shell[data-layout=sheet] .presentation-header .document-title select{max-width:130px}
+.meeting-shell[data-layout=sheet] .meeting-files-tray{padding:3px 6px}
+.meeting-shell[data-layout=sheet] .floating-videos{top:50px;right:6px;width:auto;flex-direction:row;gap:4px}
+.meeting-shell[data-layout=sheet] .floating-videos .video-tile{width:62px;height:44px;min-height:0;border-radius:6px}
+.meeting-shell[data-layout=sheet] .floating-videos .video-name{font-size:8px;left:2px;bottom:2px;padding:2px}
+.meeting-shell[data-layout=sheet] .floating-videos .video-avatar>span{width:22px;height:22px;font-size:12px}
+.meeting-shell[data-layout=sheet] .waiting-tile{padding:8px;min-height:0;overflow:auto}
+.meeting-shell[data-layout=sheet] .waiting-tile h2{font-size:16px;margin:8px 0}
+.meeting-shell[data-layout=sheet] .waiting-icon{display:none}
+@media(max-width:600px){.inline-note textarea,.modal-content input,.modal-content select,.modal-content textarea{font-size:16px}}
+@media(max-width:374px){.meeting-shell[data-layout=sheet] .call-control[aria-label="Copy meeting link"]{display:none}}
+@media(max-height:520px){
+ .meeting-shell .meeting-header{height:42px;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
+ .meeting-shell .meeting-bottom{padding-top:4px;gap:3px}
+ .meeting-shell .call-controls{padding:3px}
+ .meeting-shell .translation-indicator{font-size:10px;min-height:12px}
+ .meeting-shell[data-layout=side] .translation-panel{width:320px;flex-basis:320px}
+ .meeting-shell[data-layout=side] .meeting-workspace{gap:10px}
+ .meeting-shell[data-layout=side] .video-grid,.meeting-shell[data-layout=sheet] .video-grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:1fr}
+ .meeting-shell .video-tile{min-height:0}
+ .meeting-shell .video-tile video{object-fit:contain}
+ .meeting-shell .meeting-bottom .call-control{height:44px;min-width:44px}
+ .meeting-shell .meeting-bottom .call-control.labeled>span,.meeting-shell .leave-control>span{display:none}
+ .meeting-shell[data-layout=sheet] .translation-sheet-grip{height:22px}
+ .meeting-shell[data-layout=sheet] .translation-panel-preferences{display:none}
+}
+@media(prefers-reduced-motion:reduce){.meeting-shell .translation-panel,.compact-captions{transition:none}}
+
+.meeting-shell.has-presentation .compact-captions{bottom:calc(var(--presentation-toolbar-height,54px) + 8px)}
+/* Short landscape windows need the same compact document tools as portrait phones. */
+@media(max-height:520px){
+ .meeting-shell[data-layout] .presentation-header{min-height:44px;padding:3px 8px;flex:none;gap:4px}
+ .meeting-shell[data-layout] .presentation-header .document-title select{max-width:130px}
+ .meeting-shell[data-layout] .presentation-bottom{flex:none;flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;max-width:100%;min-height:44px;padding:3px;gap:6px;scrollbar-width:thin}
+ .meeting-shell[data-layout] .presentation-bottom>div{flex:none}
+ .meeting-shell[data-layout] .presentation-bottom .annotation-tools{order:0}
+ .meeting-shell[data-layout] .presentation-bottom .capture-controls{margin-left:0}
+ .meeting-shell[data-layout] .presentation-bottom .icon-button{width:40px;height:40px}
+ .meeting-shell[data-layout] .meeting-files-tray{padding:3px 6px}
+ .meeting-shell[data-layout] .floating-videos{top:50px;right:6px;width:auto;flex-direction:row;gap:4px}
+ .meeting-shell[data-layout] .floating-videos .video-tile{width:62px;height:44px;min-height:0;border-radius:6px}
+ .meeting-shell[data-layout] .floating-videos .video-name{font-size:8px;left:2px;bottom:2px;padding:2px}
+ .meeting-shell[data-layout] .floating-videos .video-avatar>span{width:22px;height:22px;font-size:12px}
+}

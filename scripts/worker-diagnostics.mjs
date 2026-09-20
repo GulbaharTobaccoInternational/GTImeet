@@ -1,0 +1,3 @@
+import {env as e} from './env.mjs';import {SignJWT} from 'jose';import {readFileSync,writeFileSync} from 'node:fs';
+const token=await new SignJWT({kind:'operations-diagnostics'}).setProtectedHeader({alg:'HS256'}).setIssuer('gti-meet').setIssuedAt().setExpirationTime('5m').sign(new TextEncoder().encode(e.MEETING_TOKEN_SECRET));
+const origin=JSON.parse(readFileSync('.local/deployment.json','utf8')).url;const r=await fetch(origin+'/api/operations/diagnostics',{headers:{Authorization:`Bearer ${token}`}});const data=await r.json();console.log('Worker diagnostics',r.status,JSON.stringify(data,null,2));writeFileSync('.local/worker-diagnostics.json',JSON.stringify(data,null,2),{mode:0o600});

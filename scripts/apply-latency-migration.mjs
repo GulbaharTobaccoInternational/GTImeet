@@ -1,0 +1,2 @@
+import {readFileSync} from 'node:fs';import {env as e} from './env.mjs';
+const response=await fetch(`https://api.supabase.com/v1/projects/${e.SUPABASE_PROJECT_REF}/database/query`,{method:'POST',headers:{Authorization:`Bearer ${e.SUPABASE_ACCESS_TOKEN}`,'Content-Type':'application/json'},body:JSON.stringify({query:readFileSync('migrations/005_translation_accounting.sql','utf8')})});if(!response.ok)throw new Error('Translation accounting migration HTTP '+response.status);console.log('PASS translation accounting migration applied; existing budget and transcripts preserved');

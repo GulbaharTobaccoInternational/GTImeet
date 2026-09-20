@@ -1,0 +1,9 @@
+import * as Dialog from '@radix-ui/react-dialog';
+import {X,Video,LoaderCircle} from 'lucide-react';
+import type {ButtonHTMLAttributes,ReactNode} from 'react';
+export function Brand({light=false}:{light?:boolean}){return <a href="/" className={`brand ${light?'brand-light':''}`} aria-label="GTI Meet home"><span className="brand-mark"><Video size={21} strokeWidth={2.2}/></span><span>GTI <b>Meet</b></span></a>}
+export function Button({children,variant='',busy=false,...props}:ButtonHTMLAttributes<HTMLButtonElement>&{variant?:string;busy?:boolean}){return <button {...props} disabled={props.disabled||busy} className={`button ${variant} ${props.className||''}`}>{busy?<LoaderCircle size={18} className="spin"/>:null}{children}</button>}
+export function IconButton({label,children,...props}:ButtonHTMLAttributes<HTMLButtonElement>&{label:string}){return <button {...props} title={label} aria-label={label} className={`icon-button ${props.className||''}`}>{children}</button>}
+export function Modal({open,onOpenChange,title,description,children}:{open:boolean;onOpenChange:(open:boolean)=>void;title:string;description?:string;children:ReactNode}){return <Dialog.Root open={open} onOpenChange={onOpenChange}><Dialog.Portal><Dialog.Overlay className="modal-overlay"/><Dialog.Content className="modal-content"><Dialog.Title className="modal-title">{title}</Dialog.Title>{description&&<Dialog.Description className="modal-description">{description}</Dialog.Description>}<Dialog.Close asChild><IconButton label="Close dialog" className="modal-close"><X size={20}/></IconButton></Dialog.Close>{children}</Dialog.Content></Dialog.Portal></Dialog.Root>}
+export function ErrorMessage({message}:{message:string}){return message?<p className="error-message" role="alert">{message}</p>:null}
+export function Spinner({label='Loading…'}:{label?:string}){return <div className="loading-state"><LoaderCircle className="spin" size={24}/><span>{label}</span></div>}
