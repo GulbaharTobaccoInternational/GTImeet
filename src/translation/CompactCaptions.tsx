@@ -1,3 +1,4 @@
+import {MarkedText} from './MarkedText';
 import {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {languages, type Caption} from '../../shared/types';
 import {latency} from './latency';
@@ -5,7 +6,7 @@ import {captionTail} from './sheet';
 
 export function CompactCaptions({captions, visible}: {captions: Caption[]; visible: boolean}) {
   // Use the latest individual speech chunk, never the beginning of a long speaker turn.
-  const latest = captions.filter(c => c.text.trim()).reduce<Caption | undefined>((last, c) => !last || c.at > last.at ? c : last, undefined);
+  const latest = captions.filter(c => !c.excluded&&c.text.trim()).reduce<Caption | undefined>((last, c) => !last || c.at > last.at ? c : last, undefined);
   const [fresh, setFresh] = useState(false);
   const text = useRef<HTMLParagraphElement>(null);
   useLayoutEffect(() => {
@@ -28,6 +29,7 @@ export function CompactCaptions({captions, visible}: {captions: Caption[]; visib
   if (!visible || !latest) return null;
   return <div className={`compact-captions ${fresh ? 'is-current' : ''}`} aria-hidden={!fresh} data-caption-id={latest.id}>
     <span className="compact-caption-speaker">{latest.speaker}</span>
-    <p ref={text} lang={latest.language} dir={languages.find(l => l.code === latest.language)?.rtl ? 'rtl' : 'auto'}>{captionTail(latest.text)}</p>
+    <p ref={text} lang={latest.language} dir={languages.find(l => l.code === latest.language)?.rtl ? 'rtl' : 'auto'}>{latest.spans?.length?<MarkedText text={latest.text} spans={latest.spans}/>:captionTail(latest.text)}
+    </p>
   </div>;
 }

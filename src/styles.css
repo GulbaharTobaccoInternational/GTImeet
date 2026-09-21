@@ -10,3 +10,6 @@
 .translation-language-chunk{display:block;margin-bottom:6px}.translation-language-chunk>small{font-size:9px;color:#8799b4;display:block;margin-bottom:2px}
 
 .record-participants>span{color:var(--speaker-text)}.record-participants i{background:var(--speaker-tint);color:var(--speaker-accent)}.transcript-segment{border-left:3px solid var(--speaker-accent);background:var(--speaker-tint);padding:16px}.transcript-segment .segment-meta strong,.transcript-segment p{color:var(--speaker-text)}
+
+.start-actions{max-width:100%;flex-wrap:wrap}.start-actions>button{min-width:230px}.start-actions .start-interpreter .start-icon{color:#426484;background:#eef3f8}@media(max-width:700px){.start-actions>button{min-width:0;width:100%}}
+.inferred-word{color:#bb686d;border-bottom:1px dotted currentColor;position:relative;cursor:help}.inferred-word:focus-visible{outline:2px solid currentColor;outline-offset:3px}.inference-tooltip{position:absolute;z-index:90;bottom:calc(100% + 7px);left:0;width:230px;max-width:70vw;padding:9px 12px;border-radius:8px;background:#253044;color:#fff;font:12px/1.45 Inter,system-ui,sans-serif;box-shadow:0 4px 16px #0003;white-space:normal;text-align:left}.details-page .inferred-word{color:#a74750}

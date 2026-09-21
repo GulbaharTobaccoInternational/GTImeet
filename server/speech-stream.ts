@@ -1,3 +1,4 @@
+import {microphoneAllowed} from './solo';
 import {HTTPException} from 'hono/http-exception';
 import {Buffer} from 'node:buffer';
 import {db,ensure,verify,type Env} from './services';
@@ -8,8 +9,9 @@ export async function speechStream(request:Request,e:Env,ctx:Pick<ExecutionConte
  if(request.headers.get('Upgrade')?.toLowerCase()!=='websocket')throw new HTTPException(426,{message:'A speech streaming connection is required.'});
  const claim=await verify(e,new URL(request.url).searchParams.get('ticket')||'');
  if(claim.kind!=='speech-stream'||typeof claim.mid!=='string'||typeof claim.pid!=='string'||typeof claim.jti!=='string')throw new HTTPException(403,{message:'Speech access is not authorized.'});
- const d=db(e);const [meeting,member]=await Promise.all([d.from('meetings').select('status').eq('id',claim.mid).single(),d.from('participants').select('id').eq('id',claim.pid).eq('meeting_id',claim.mid).single()]);
+ const d=db(e);const [meeting,member]=await Promise.all([d.from('meetings').select('*').eq('id',claim.mid).single(),d.from('participants').select('id').eq('id',claim.pid).eq('meeting_id',claim.mid).single()]);
  if(meeting.data?.status!=='active'||!member.data)throw new HTTPException(409,{message:'This meeting is no longer active.'});
+ if(!microphoneAllowed(meeting.data,claim.pid))throw new HTTPException(403,{message:'Your microphone is paused during Solo Speaker.'});
  const opened=await d.from('speech_streams').insert({id:claim.jti,meeting_id:claim.mid,participant_id:claim.pid});
  if(opened.error?.code==='23505')throw new HTTPException(409,{message:'This speech ticket has already been used.'});ensure(opened.error?null:true,opened.error);
  let upstream:WebSocket;

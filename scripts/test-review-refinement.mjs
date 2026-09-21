@@ -1,5 +1,5 @@
 import {chromium,expect} from '@playwright/test';import {readFileSync,writeFileSync} from 'node:fs';import path from 'node:path';
-const origin=JSON.parse(readFileSync('.local/deployment.json')).url,report={checks:[],errors:[],responses:[]};const pass=x=>{report.checks.push(x);console.log('PASS '+x)};
+const origin=process.env.TEST_ORIGIN||JSON.parse(readFileSync('.local/deployment.json')).url,report={checks:[],errors:[],responses:[]};const pass=x=>{report.checks.push(x);console.log('PASS '+x)};
 const browsers=await Promise.all([0,1].map(()=>chromium.launch({args:['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream',`--use-file-for-fake-audio-capture=${path.resolve('.local/fixtures/review.wav')}`]})));const contexts=await Promise.all(browsers.map(x=>x.newContext({permissions:['camera','microphone'],viewport:{width:1512,height:982}})));const [a,b]=await Promise.all(contexts.map(x=>x.newPage()));let sa;
 for(const p of[a,b]){p.on('pageerror',e=>report.errors.push(e.message));p.on('response',async r=>{if(new URL(r.url()).pathname.startsWith('/api/')&&r.status()>=400)report.responses.push({path:new URL(r.url()).pathname,status:r.status(),body:await r.json().catch(()=>null),at:Date.now()})})}
 try{

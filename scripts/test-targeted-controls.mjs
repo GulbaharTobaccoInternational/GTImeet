@@ -1,6 +1,6 @@
 import {chromium,expect} from '@playwright/test';
 import {readFileSync,writeFileSync} from 'node:fs';import path from 'node:path';
-const origin=JSON.parse(readFileSync('.local/deployment.json')).url,report={checks:[],errors:[],responses:[]};const pass=text=>{report.checks.push(text);console.log('PASS '+text)};
+const origin=process.env.TEST_ORIGIN||JSON.parse(readFileSync('.local/deployment.json')).url,report={checks:[],errors:[],responses:[]};const pass=text=>{report.checks.push(text);console.log('PASS '+text)};
 const browsers=await Promise.all(['endurance.wav','endurance-ru.wav'].map(file=>chromium.launch({args:['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream',`--use-file-for-fake-audio-capture=${path.resolve('.local/fixtures/'+file)}`,'--autoplay-policy=no-user-gesture-required']})));
 const contexts=await Promise.all(browsers.map(browser=>browser.newContext({permissions:['microphone','camera'],viewport:{width:1440,height:980}}))),[a,b]=await Promise.all(contexts.map(c=>c.newPage()));let sa,sb;
 for(const [i,p]of[a,b].entries()){await p.addInitScript(lang=>{localStorage.setItem('gti.spokenLanguage',lang);sessionStorage.setItem('gti.measureLatency','1');window.events=[];addEventListener('gti:latency',e=>window.events.push(e.detail));},i?'ru':'en');p.on('pageerror',e=>report.errors.push(e.message));p.on('response',r=>{if(new URL(r.url()).pathname.startsWith('/api/')&&r.status()>=400)report.responses.push({path:new URL(r.url()).pathname,status:r.status()})});}
