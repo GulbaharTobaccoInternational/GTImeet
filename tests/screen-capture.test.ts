@@ -1,0 +1,18 @@
+import {expect,it,vi} from 'vitest';
+import {EventEmitter} from 'node:events';
+import {TrackEvent,type LocalTrack} from 'livekit-client';
+import {ScreenCapture} from '../src/meeting/ScreenCapture';
+function track(kind='video'){
+ const native=new EventTarget() as EventTarget&{readyState:string};native.readyState='live';
+ const emitter=new EventEmitter();return Object.assign(emitter,{kind,mediaStreamTrack:native,stop:vi.fn(()=>{native.readyState='ended';})}) as unknown as LocalTrack;
+}
+function setup(){const unpublish=vi.fn(async()=>{}),release=vi.fn(async()=>{});let stop:Promise<void>|undefined;const scope=new ScreenCapture(unpublish,()=>{stop=scope.stop(release);});return{scope,unpublish,release,stopped:()=>stop};}
+it('handles native browser stop before publishing has finished',async()=>{const s=setup(),v=track(),a=track('audio');s.scope.add(v);s.scope.add(a);v.mediaStreamTrack.dispatchEvent(new Event('ended'));expect(s.scope.stopped).toBe(true);expect(a.stop).toHaveBeenCalledOnce();await s.stopped();expect(s.unpublish).toHaveBeenCalledTimes(2);expect(s.release).toHaveBeenCalledOnce();});
+it('cleans an already ended capture immediately',async()=>{const s=setup(),v=track();v.stop();s.scope.add(v);expect(s.scope.stopped).toBe(true);await s.stopped();expect(s.release).toHaveBeenCalledOnce();});
+it('handles LiveKit ended when the native property handler is absent',async()=>{const s=setup(),v=track();s.scope.add(v);v.emit(TrackEvent.Ended,v);await s.stopped();expect(s.scope.stopped).toBe(true);expect(s.release).toHaveBeenCalledOnce();});
+it('coalesces duplicate native, SDK, unpublish and explicit cleanup',async()=>{const s=setup(),v=track();s.scope.add(v);v.emit(TrackEvent.Ended,v);v.mediaStreamTrack.dispatchEvent(new Event('ended'));const first=s.scope.stop(s.release),second=s.scope.stop(s.release);expect(first).toBe(second);await first;expect(v.stop).toHaveBeenCalledOnce();expect(s.unpublish).toHaveBeenCalledOnce();expect(s.release).toHaveBeenCalledOnce();});
+it('stops a track arriving after cleanup instead of leaking capture',async()=>{const s=setup();await s.scope.stop(s.release);const v=track();s.scope.add(v);expect(v.stop).toHaveBeenCalledOnce();expect(s.scope.tracks.size).toBe(0);});
+it('allows immediate restart while late predecessor events cannot stop it',async()=>{const old=setup(),next=setup(),v=track(),replacement=track();old.scope.add(v);await old.scope.stop(old.release);next.scope.add(replacement);v.emit(TrackEvent.Ended,v);v.mediaStreamTrack.dispatchEvent(new Event('ended'));expect(next.scope.stopped).toBe(false);expect(replacement.stop).not.toHaveBeenCalled();await next.scope.stop(next.release);});
+it.each(['disconnect','leave','meeting end','takeover'])('releases capture and ownership on %s',async()=>{const s=setup(),v=track(),a=track('audio');s.scope.add(v);s.scope.add(a);await s.scope.stop(s.release);expect(v.mediaStreamTrack.readyState).toBe('ended');expect(a.mediaStreamTrack.readyState).toBe('ended');expect(s.release).toHaveBeenCalledOnce();});
+it('watches replacement capture before releasing the original source',async()=>{const s=setup(),v=track(),replacement=track();s.scope.add(v);s.scope.add(replacement);s.scope.unwatch(v);v.mediaStreamTrack.dispatchEvent(new Event('ended'));expect(s.scope.stopped).toBe(false);replacement.mediaStreamTrack.dispatchEvent(new Event('ended'));await s.stopped();expect(s.scope.stopped).toBe(true);});
+it('releases the floor even when unpublication fails after disconnect',async()=>{const s=setup();s.unpublish.mockRejectedValue(new Error('disconnected'));s.scope.add(track());await s.scope.stop(s.release);expect(s.release).toHaveBeenCalledOnce();});
