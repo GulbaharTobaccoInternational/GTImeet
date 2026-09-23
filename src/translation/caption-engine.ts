@@ -3,7 +3,7 @@ import {plainTranslation,stablePartial,type TranslationContext} from '../../shar
 import {latency} from './latency';
 export type SpeechEvent=Extract<RoomEvent,{type:'speech'}>;
 type Translation={spans?:InferredSpan[];text:string;source:string;final:boolean;revision:number;requestId?:string;updatedAt:number};
-type Entry={derived?:string;speech:SpeechEvent;revision:number;translations:Map<string,Translation>;lastRequest:number;receivedAt:number;last?:Translation&{language:string};error?:string};
+type Entry={paused?:Caption|null;derived?:string;speech:SpeechEvent;revision:number;translations:Map<string,Translation>;lastRequest:number;receivedAt:number;last?:Translation&{language:string};error?:string};
 export type TranslateRequest={text:string;target:string;sourceLanguage?:string;final:boolean;segmentId:string;context:TranslationContext[]};
 export type TranslationEvent={spans?:InferredSpan[];type:string;delta?:string;text?:string;message?:string;timing?:Record<string,unknown>};
 export type Translator=(input:TranslateRequest,onEvent:(event:TranslationEvent)=>void,signal:AbortSignal)=>Promise<void>;
@@ -25,7 +25,7 @@ export class CaptionEngine {
   if(record?.speech.final&&!speech.final)return;
   if(record&&record.speech.text===speech.text&&record.speech.final===speech.final)return;
   const entry:Entry=record||{speech,revision:0,translations:new Map(),lastRequest:0,receivedAt:Date.now()};
-  entry.speech={...speech,at:speech.final?speech.at:record?.speech.at||speech.at};entry.receivedAt=Date.now();entry.revision++;this.records.set(key,entry);
+  entry.paused=this.enabled?undefined:entry.paused??null;entry.speech={...speech,at:speech.final?speech.at:record?.speech.at||speech.at};entry.receivedAt=Date.now();entry.revision++;this.records.set(key,entry);
   latency('speech_received',key,{...speech.timing,final:speech.final});
   this.schedule(key,speech.final?0:Math.max(100,650-(Date.now()-entry.lastRequest)));this.publish();
  }
@@ -34,24 +34,25 @@ export class CaptionEngine {
    if(segment.message_type==='typed')continue;
    const id=segment.id.startsWith(segment.participant_id+':')?segment.id.slice(segment.participant_id.length+1):segment.id,key=`${segment.participant_id}:${id}`;
    let entry=this.records.get(key);
-   if(!entry){entry={speech:{type:'speech',id,participantId:segment.participant_id,speaker:segment.speaker,text:segment.original,language:segment.language,final:true,at:Date.parse(segment.created_at)},revision:1,translations:new Map(),lastRequest:0,receivedAt:0};this.records.set(key,entry);}
+   if(!entry){entry={speech:{type:'speech',id,participantId:segment.participant_id,speaker:segment.speaker,text:segment.original,language:segment.language,final:true,at:Date.parse(segment.created_at)},revision:1,translations:new Map(),lastRequest:0,receivedAt:0,paused:this.enabled?undefined:null};this.records.set(key,entry);}
    if(!entry.speech.final){entry.speech={...entry.speech,text:segment.original,language:segment.language,final:true};entry.revision++;}
    const derived=segment.display_original||segment.original;
    if((entry.derived||entry.speech.text)!==derived){for(const [taskKey,task]of this.tasks)if(taskKey.startsWith(key+'|')){task.controller.abort();this.tasks.delete(taskKey);}entry.revision++;entry.translations.clear();entry.last=undefined;}entry.derived=derived;
    entry.speech.at=Date.parse(segment.created_at);
-   for(const [language,text]of Object.entries(segment.translations))if(!entry.translations.get(language)?.final)entry.translations.set(language,{text:plainTranslation(text),source:derived,spans:segment.translation_spans?.[language]||[],final:true,revision:entry.revision,updatedAt:Date.parse(segment.created_at)});
+   if(entry.paused===undefined)for(const [language,text]of Object.entries(segment.translations))if(!entry.translations.get(language)?.final)entry.translations.set(language,{text:plainTranslation(text),source:derived,spans:segment.translation_spans?.[language]||[],final:true,revision:entry.revision,updatedAt:Date.parse(segment.created_at)});
    if(!entry.translations.get(this.language)?.final)this.schedule(key,0);
   }
   this.publish();
  }
+ // Paused rows retain only already-visible history; canonical refresh must not opt the viewer back in.
  private cancelTasks(){this.generation++;for(const task of this.tasks.values())task.controller.abort();this.tasks.clear();clearTimeout(this.timer);this.due.clear();}
  setLanguage(language:string){if(language===this.language)return;this.cancelTasks();this.language=language;for(const [key,entry]of this.records){entry.error=undefined;this.schedule(key,0);}this.publish();}
- setEnabled(enabled:boolean){if(this.enabled===enabled)return;this.cancelTasks();this.enabled=enabled;if(enabled)for(const key of this.records.keys())this.schedule(key,0);this.publish();}
+ setEnabled(enabled:boolean){if(this.enabled===enabled)return;if(!enabled){for(const caption of this.snapshot()){const entry=this.records.get(`${caption.participantId}:${caption.id}`)!;entry.paused=caption.text?{...caption,final:true,pending:false,translationPaused:true}:null;entry.error=undefined;}}this.cancelTasks();this.enabled=enabled;this.publish();}
  setSpeakers(ids:string[]|null){const next=ids?new Set(ids):null;if(JSON.stringify(next?[...next].sort():null)===JSON.stringify(this.speakers?[...this.speakers].sort():null))return;this.cancelTasks();this.speakers=next;for(const key of this.records.keys())this.schedule(key,0);this.publish();}
  setVisible(keys:string[]){this.visible=new Set(keys);this.wake();}
  private priority(key:string){const e=this.records.get(key)!;const age=Date.now()-e.receivedAt;return e.speech.final&&age>=2000&&age<60000?-1:!e.speech.final?0:age<8000?1:this.visible.has(key)?2:3;}
  private ordered(){return [...this.due.keys()].sort((a,b)=>this.priority(a)-this.priority(b)||this.records.get(b)!.speech.at-this.records.get(a)!.speech.at);}
- private schedule(key:string,delay:number){if(this.disposed||!this.enabled||!this.included(this.records.get(key)!))return;const next=Date.now()+delay;this.due.set(key,Math.min(next,this.due.get(key)??Infinity));this.wake();}
+ private schedule(key:string,delay:number){if(this.disposed||!this.enabled||!this.included(this.records.get(key)!)||this.records.get(key)!.paused!==undefined)return;const next=Date.now()+delay;this.due.set(key,Math.min(next,this.due.get(key)??Infinity));this.wake();}
  private eligible(){const busy=new Set([...this.tasks.values()].map(t=>t.speaker));const background=[...this.tasks.values()].some(t=>t.background);return this.ordered().filter(key=>{const speaker=this.records.get(key)!.speech.participantId;if(busy.has(speaker))return false;busy.add(speaker);return this.priority(key)<2||!background;});}
  private wake(){clearTimeout(this.timer);if(this.disposed||!this.enabled||!this.due.size||this.tasks.size>=3)return;const eligible=this.eligible();if(eligible.length)this.timer=setTimeout(()=>this.pump(),Math.max(0,Math.min(...eligible.map(key=>this.due.get(key)!))-Date.now()));}
  private pump(){
@@ -105,8 +106,8 @@ export class CaptionEngine {
    if(!this.disposed){if(entry.revision!==revision&&target===this.language)this.schedule(key,entry.speech.final?0:Math.max(0,650-(Date.now()-entry.lastRequest)));this.pump();}
   });
  }
- snapshot():Caption[]{return [...this.records.values()].sort((a,b)=>a.speech.at-b.speech.at).map(entry=>{const cached=entry.translations.get(this.language),shown=cached||entry.last;return {excluded:!this.included(entry),id:entry.speech.id,participantId:entry.speech.participantId,speaker:entry.speech.speaker,original:entry.speech.text,sourceLanguage:entry.speech.language,text:shown?.text||(!this.enabled?entry.speech.text:''),spans:shown?.spans||[],language:cached?this.language:entry.last?.language||(!this.enabled?entry.speech.language||'auto':this.language),final:(!this.enabled||!!cached?.final)&&entry.speech.final,at:entry.speech.at,updatedAt:shown?.updatedAt||entry.speech.at,pending:this.enabled&&(!cached||!!entry.error||cached.source!==(entry.derived||entry.speech.text)||!cached.final),requestId:shown?.requestId,timing:entry.speech.timing};});}
- private publish(){if(!this.disposed){const entries=[...this.records.values()].filter(entry=>this.included(entry));this.changed(this.snapshot(),entries.find(x=>x.error&&/authorized|expired/i.test(x.error))?.error||(entries.some(x=>x.error)?'Translation catching up…':''));}}
- async flush(){if(!this.enabled)return;for(const [key,entry]of this.records)if(entry.speech.final)this.schedule(key,0);const deadline=Date.now()+20000;while(Date.now()<deadline){this.pump();if(![...this.records.values()].some(entry=>this.included(entry)&&entry.speech.final&&(!entry.translations.get(this.language)?.final||entry.translations.get(this.language)?.source!==(entry.derived||entry.speech.text))))return;await new Promise(resolve=>setTimeout(resolve,60));}throw new Error('Some translations are still saving. Please try again.');}
+ snapshot():Caption[]{return [...this.records.values()].sort((a,b)=>a.speech.at-b.speech.at).map(entry=>{if(entry.paused)return {...entry.paused,excluded:!this.included(entry)};const cached=entry.translations.get(this.language),shown=cached||entry.last;return {excluded:entry.paused===null||!this.included(entry),translationPaused:entry.paused===null,id:entry.speech.id,participantId:entry.speech.participantId,speaker:entry.speech.speaker,original:entry.speech.text,sourceLanguage:entry.speech.language,text:entry.paused===null?'':shown?.text||'',spans:shown?.spans||[],language:cached?this.language:entry.last?.language||(!this.enabled?entry.speech.language||'auto':this.language),final:entry.paused===null||(!this.enabled||!!cached?.final)&&entry.speech.final,at:entry.speech.at,updatedAt:shown?.updatedAt||entry.speech.at,pending:this.enabled&&entry.paused===undefined&&(!cached||!!entry.error||cached.source!==(entry.derived||entry.speech.text)||!cached.final),requestId:shown?.requestId,timing:entry.speech.timing};});}
+ private publish(){if(!this.disposed){const entries=[...this.records.values()].filter(entry=>this.included(entry)&&entry.paused===undefined);this.changed(this.snapshot(),entries.find(x=>x.error&&/authorized|expired/i.test(x.error))?.error||(entries.some(x=>x.error)?'Translation catching up…':''));}}
+ async flush(){if(!this.enabled)return;for(const [key,entry]of this.records)if(entry.speech.final)this.schedule(key,0);const deadline=Date.now()+20000;while(Date.now()<deadline){if(!this.enabled)return;this.pump();if(![...this.records.values()].some(entry=>entry.paused===undefined&&this.included(entry)&&entry.speech.final&&(!entry.translations.get(this.language)?.final||entry.translations.get(this.language)?.source!==(entry.derived||entry.speech.text))))return;await new Promise(resolve=>setTimeout(resolve,60));}throw new Error('Some translations are still saving. Please try again.');}
  dispose(){this.disposed=true;this.cancelTasks();}
 }
