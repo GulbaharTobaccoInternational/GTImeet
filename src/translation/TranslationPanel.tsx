@@ -1,3 +1,4 @@
+import type {ShareLayout} from '../../shared/screen-share';
 import {MarkedText} from './MarkedText';
 import {Modal} from '../components/ui';
 import {memo,useEffect,useLayoutEffect,useMemo,useRef,useState,type PointerEvent,type CSSProperties} from 'react';
@@ -11,6 +12,7 @@ function languageName(code?:string){if(!code||code==='auto')return 'Original';re
 const Message=memo(function Message({entry,self,visible,color,active,retry}:{entry:CaptionTurn;self:boolean;visible:boolean;color:typeof neutralParticipantColor;active:boolean;retry:()=>void}){const mixed=entry.chunks.some(x=>x.language!==entry.language);useLayoutEffect(()=>{if(!visible||!entry.text)return;const frame=requestAnimationFrame(()=>{for(const chunk of entry.chunks)if(chunk.text)latency('client_rendered',`${chunk.participantId}:${chunk.id}`,{requestId:chunk.requestId,...chunk.timing,final:chunk.final,target:chunk.language})});return()=>cancelAnimationFrame(frame);},[entry.text,entry.requestId,entry.final,visible]);return <article className={`translation-message ${self?'self':''} ${entry.final?'final':'interim'}`} style={participantStyle(color)} data-active={active} data-message-type={entry.messageType||'spoken'} data-speaker-id={entry.participantId} data-turn={`${entry.participantId}:${entry.id}`} data-final={entry.final} data-language={entry.language} data-segments={entry.chunks.length}><div className="translation-message-meta"><span className="translation-avatar" aria-hidden="true">{entry.speaker.slice(0,1)}</span><strong>{entry.speaker}{self&&<small> You</small>}</strong><time dateTime={new Date(entry.at).toISOString()}>{new Date(entry.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</time></div><div className="translation-language">{entry.messageType==='typed'?'Typed · ':'Spoken · '}{languageName(entry.sourceLanguage)}{entry.language!=='auto'&&<> <span aria-hidden="true">→</span> {mixed?'Updating language…':languageName(entry.language)}</>}</div>{entry.messageType==='typed'&&entry.text!==entry.original&&<p className="typed-source" dir="auto" lang={entry.sourceLanguage}>{entry.original}</p>}<p lang={entry.language} dir={languages.find(l=>l.code===entry.language)?.rtl?'rtl':'auto'}>{mixed?entry.chunks.map(chunk=><span className="translation-language-chunk" key={chunk.id} lang={chunk.language}><small>{languageName(chunk.language)}</small>{chunk.text?<MarkedText text={chunk.text} spans={chunk.spans}/>:'Translating…'}</span>):entry.text?<MarkedText text={entry.text} spans={entry.spans}/>:'Listening…'}{!entry.final&&<span className="translation-live-dot" aria-label="Interim translation"/>}</p>{entry.chunks.some(x=>x.delivery==='sending')&&<small className="translation-block-status">Sending…</small>}{entry.chunks.some(x=>x.delivery==='failed')&&<button className="message-retry" onClick={retry}>Message not sent · Retry</button>}{entry.chunks.some(x=>x.translationError)&&<button className="message-retry" onClick={retry}>Translation unavailable · Retry</button>}{entry.pending&&<small className="translation-block-status">{entry.messageType==='typed'?'Translating typed message…':entry.chunks.filter(x=>!x.final).length>1?'Catching up…':'Translating…'}</small>}{entry.original&&entry.messageType!=='typed'&&<details className="translation-original"><summary>Show original</summary><p dir="auto">{entry.original}</p></details>}</article>});
 
 type PanelProps = {
+  shareLayout?:ShareLayout;
   focus:boolean;onFocus:(focus:boolean)=>void;speakers:string[]|null;onSpeakers:(ids:string[]|null)=>void;onVisible:(keys:string[])=>void;
   entries: CaptionTurn[];
   speechEnabled:boolean;typedEnabled:boolean;onSpeech:(on:boolean)=>void;onTyped:(on:boolean)=>void;onSend:(text:string)=>void;onRetry:()=>void;activeSpeakers:string[];
@@ -29,7 +31,7 @@ type PanelProps = {
   onSnap: (snap: SheetSnap) => void;
 };
 
-export function TranslationPanel({focus,onFocus,speakers,onSpeakers,onVisible,speechEnabled,typedEnabled,onSpeech,onTyped,onSend,onRetry,activeSpeakers,entries, participants=[], language, onLanguage, onClose, participantId, status, open, sheet, snap, availableHeight, height, onDrag, onSnap}: PanelProps) {
+export function TranslationPanel({shareLayout,focus,onFocus,speakers,onSpeakers,onVisible,speechEnabled,typedEnabled,onSpeech,onTyped,onSend,onRetry,activeSpeakers,entries, participants=[], language, onLanguage, onClose, participantId, status, open, sheet, snap, availableHeight, height, onDrag, onSnap}: PanelProps) {
   const [draft,setDraft]=useState('');const [settingsOpen,setSettingsOpen]=useState(false);const composer=useRef<HTMLTextAreaElement>(null);const compact=sheet&&height<240;const peek=sheet&&height<160;
   const colors=useMemo(()=>participantColors(participants),[participants]);
   const [width, setWidth] = useState(() => Math.max(320, Math.min(420, Number(localStorage.getItem('gti.translationWidth')) || 360)));
@@ -37,7 +39,8 @@ export function TranslationPanel({focus,onFocus,speakers,onSpeakers,onVisible,sp
   const panel=useRef<HTMLElement>(null);
   const [availableWidth,setAvailableWidth]=useState(window.innerWidth-48);
   const focusWidth=Math.min(availableWidth-180,Math.max(420,availableWidth*focusRatio));
-  const displayWidth=focus?focusWidth:width;
+  const [shareWidths,setShareWidths]=useState({screen:.28,balanced:.45,conversation:.7});
+  const displayWidth=focus?focusWidth:shareLayout?Math.max(320,Math.min(availableWidth-220,availableWidth*shareWidths[shareLayout])):width;
   const reading=useRef<{key:string;offset:number}|null>(null);
   const onVisibleRef=useRef(onVisible);onVisibleRef.current=onVisible;
   useLayoutEffect(()=>{const workspace=panel.current?.parentElement;if(!workspace)return;const measure=()=>setAvailableWidth(workspace.clientWidth-48);measure();const observer=new ResizeObserver(measure);observer.observe(workspace);return()=>observer.disconnect()},[]);
@@ -84,6 +87,7 @@ export function TranslationPanel({focus,onFocus,speakers,onSpeakers,onVisible,sp
     if (element) element.scrollTo({top: element.scrollTop, behavior: 'instant'});
   }
   function resize(next: number) {
+    if(shareLayout&&!focus){setShareWidths(values=>({...values,[shareLayout]:Math.max(320,Math.min(availableWidth-220,next))/availableWidth}));return;}
     if(focus){const ratio=Math.max(.65,Math.min(.78,next/availableWidth));setFocusRatio(ratio);localStorage.setItem('gti.translationFocusRatio',String(ratio));return;}
     next = Math.max(320, Math.min(420, next));
     setWidth(next);
@@ -127,7 +131,7 @@ export function TranslationPanel({focus,onFocus,speakers,onSpeakers,onVisible,sp
         onDrag(Math.max(0, Math.min(availableHeight * .8, start.startHeight + start.startY - event.clientY)));
       }}
       onPointerUp={event => endDrag(event)} onPointerCancel={event => endDrag(event, true)}
-    ><span/><span className="sheet-grip-hint">Drag for more</span></div> : !sheet?<div role="separator" aria-label="Resize conversation panel" aria-orientation="vertical" aria-valuemin={focus?Math.round(availableWidth*.65):320} aria-valuemax={focus?Math.round(availableWidth*.78):420} aria-valuenow={Math.round(displayWidth)} className="translation-resize" tabIndex={0}
+    ><span/><span className="sheet-grip-hint">Drag for more</span></div> : !sheet?<div role="separator" aria-label="Resize conversation panel" aria-orientation="vertical" aria-valuemin={focus?Math.round(availableWidth*.65):320} aria-valuemax={focus?Math.round(availableWidth*.78):shareLayout?Math.round(availableWidth-220):420} aria-valuenow={Math.round(displayWidth)} className="translation-resize" tabIndex={0}
       onKeyDown={event => {if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {event.preventDefault(); resize(displayWidth + (event.key === 'ArrowLeft' ? 10 : -10));}}}
       onPointerDown={event => event.currentTarget.setPointerCapture(event.pointerId)}
       onPointerMove={event => {if (event.currentTarget.hasPointerCapture(event.pointerId)) resize(event.currentTarget.parentElement!.getBoundingClientRect().right - event.clientX);}}

@@ -1,41 +1,86 @@
 import {SpeechBoundary} from '../audio/speech-boundary';
+import {RealtimeSessionManager,rotationDelay} from '../audio/session-manager';
+import {SpeechTurns,type AudioTurn,type Recognition} from '../audio/speech-turns';
 import {api,endpoint,ApiError} from '../lib/api';
 import {latency} from './latency';
 import type {Session,SpeechTiming} from '../../shared/types';
 import {RealtimeConnection,type RealtimeEvent} from '../audio/realtime';
-import {speechOptions} from '../../shared/speech';
-import {wavFromSamples} from '../../shared/speech';
+import {speechOptions,wavFromSamples} from '../../shared/speech';
 export type SpeechUpdate={id:string;text:string;final:boolean;language?:string;timing?:SpeechTiming};
-/** The published LiveKit microphone also supplies a direct OpenAI WebRTC transcription stream. */
+type Slot={id:string;connection:RealtimeConnection;track:MediaStreamTrack;turns:SpeechTurns;failed:boolean;activated:boolean;ready:boolean;close():void};
+/** Audio boundaries and transcript identity survive replacement of the AI transport. */
 export class SpeechSession {
- private boundary=new SpeechBoundary();private model='gpt-live-transcribe';private connection?:RealtimeConnection;private handshake?:AbortController;private turnTimings:SpeechTiming[]=[];private context?:AudioContext;private track?:MediaStreamTrack;private meter?:ReturnType<typeof setInterval>;private retry?:ReturnType<typeof setTimeout>;private connecting?:ReturnType<typeof setTimeout>;private closed=false;private blocked=false;private partial=new Map<string,string>();private failures=0;private speaking=false;private muted=false;private started=0;private lastVoice=0;private chunks:Float32Array[]=[];private turnAudio:Promise<{text:string;language?:string}|null>[]=[];private corrections=new Map<string,Promise<{text:string;language?:string}|null>>();private timings=new Map<string,SpeechTiming>();private finalized=new Set<string>();private recovery:Promise<void>[]=[];private pending=0;private stopTask?:Promise<void>;
+ private boundary=new SpeechBoundary();private model='gpt-live-transcribe';private manager?:RealtimeSessionManager<Slot>;
+ private context?:AudioContext;private meterTrack?:MediaStreamTrack;private closed=false;private blocked=false;private muted=false;
+ private speaking=false;private started=0;private lastVoice=0;private chunks:Float32Array[]=[];private stopTask?:Promise<void>;
+ private force=()=>{void this.manager?.rotate();};
  constructor(private session:Session,private input:MediaStreamTrack,private onSpeech:(update:SpeechUpdate)=>void|Promise<void>,private onStatus:(status:string)=>void,private spokenLanguage='auto'){}
- private status(message:string){latency('speech_status',this.session.participant.id,{message,connectionState:this.connection?.peer.connectionState});this.onStatus(message);}
- async start(){if(this.closed||this.blocked)return;this.status(this.failures?'Reconnecting translation…':'Starting live translation…');try{
- this.handshake=new AbortController();
- const {value,model}=await api<{value:string;model:string}>(endpoint(this.session,'/speech-session'),{method:'POST',body:JSON.stringify({spokenLanguage:this.spokenLanguage,transport:'webrtc-v2'}),signal:AbortSignal.any([this.handshake.signal,AbortSignal.timeout(20000)])},this.session);this.model=model;if(this.closed)return;
- const track=this.track=this.input.clone();track.enabled=!this.muted;
- const connection=this.connection=new RealtimeConnection(track,event=>this.receive(event),()=>this.reconnect('The speech connection was interrupted.'));
- await connection.connect(value);if(this.closed||this.connection!==connection)return;this.failures=0;await this.startMeter();this.status('Live translation on');
- }catch(error){if(!this.closed){if(error instanceof ApiError&&(error.status===401||error.status===403||error.status===409)){this.blocked=true;this.status(error.message);return;}this.reconnect((error as Error).message);}}}
- private receive(event:RealtimeEvent){const data=event as unknown as {type:string;item_id?:string;delta?:string;transcript?:string;code?:string;message?:string;retryable?:boolean;error?:{code?:string;message?:string};gti?:SpeechTiming};const id=data.item_id;latency('speech_provider_event',this.session.participant.id,{type:data.type,code:data.error?.code||data.code});if(id&&data.gti)this.timings.set(id,data.gti);
- if(data.type==='gti.error'){this.blocked=data.retryable===false;this.status(data.message||'Live translation interrupted.');if(this.blocked)this.teardown();}
- if(data.type==='input_audio_buffer.committed'&&id){const timing=this.turnTimings.shift();if(timing)this.timings.set(id,timing);const correction=this.turnAudio.shift();if(correction)this.corrections.set(id,correction);}
- if(data.type==='conversation.item.input_audio_transcription.delta'&&id){if(!this.timings.has(id))this.timings.set(id,{audioCapturedAt:this.started||Date.now(),audioReceivedAt:this.started||Date.now()});const text=(this.partial.get(id)||'')+(data.delta||'');this.partial.set(id,text);latency('transcription_partial',`${this.session.participant.id}:${id}`,{...this.timings.get(id)});void this.onSpeech({id,text,final:false,language:this.spokenLanguage,timing:this.timings.get(id)});}
- if(data.type==='conversation.item.input_audio_transcription.completed'&&id){const timing=this.timings.get(id),correction=this.corrections.get(id);void(async()=>{try{const provisional=(data.transcript||this.partial.get(id)||'').trim();if(provisional)void this.onSpeech({id,text:provisional,final:false,language:this.spokenLanguage,timing:this.timings.get(id)});const corrected=await correction;const text=(corrected?.text||data.transcript||this.partial.get(id)||'').trim();this.partial.delete(id);this.corrections.delete(id);if(text)await this.finalize({id,text,final:true,language:corrected?.language||this.spokenLanguage,timing});this.timings.delete(id);}finally{this.pending=Math.max(0,this.pending-1)}})();}
- if(data.type==='error'&&data.error?.code!=='input_audio_buffer_commit_empty')this.status(data.error?.message||'The speech provider reported an error.');
+ private status(message:string){latency('speech_status',this.session.participant.id,{message,connectionState:this.manager?.active?.connection.peer.connectionState});this.onStatus(message);}
+ async start(){
+  if(this.closed||this.manager)return;this.status('Starting live translation…');
+  const options={create:(signal:AbortSignal)=>this.create(signal),activate:(next:Slot,previous?:Slot)=>{
+   previous&&(previous.track.enabled=false);next.activated=true;next.track.enabled=!this.muted;this.boundary.reset();this.status('Live translation on');
+  },retire:(slot:Slot)=>this.drain(slot),boundary:()=>!this.speaking||!this.manager?.active?.ready,
+  enabled:true,rotateAfterMs:rotationDelay(import.meta.env.DEV,location.hostname,import.meta.env.DEV?sessionStorage.getItem('gti.test.rotationMs'):null),
+  observe:(event:string,detail:Record<string,unknown>)=>latency('speech_session',this.session.participant.id,{event,...detail}),
+  unavailable:(error:unknown)=>{if(!this.closed&&!this.blocked)this.status(`${error instanceof Error?error.message:'Speech interrupted.'} Reconnecting…`);}};
+  this.manager=new RealtimeSessionManager(options);this.rotationOptions=options;
+  if(import.meta.env.DEV&&['localhost','127.0.0.1'].includes(location.hostname))window.addEventListener('gti:test:rotate-speech',this.force);
+  try{await this.startMeter();if(!this.closed)await this.manager.start();}catch(error){if(!this.closed)this.status((error as Error).message);}
  }
- private async startMeter(){const track=this.track!;const context=this.context=new AudioContext({sampleRate:24000});await context.resume();await context.audioWorklet.addModule('/pcm-capture.js');if(this.closed||context.state==='closed')return;const source=context.createMediaStreamSource(new MediaStream([track]));const capture=new AudioWorkletNode(context,'gti-pcm-capture');
- capture.port.onmessage=event=>{if(this.closed||this.muted||!this.connection?.ready)return;const samples=event.data as Float32Array,now=Date.now();let energy=0;for(const value of samples)energy+=value*value;const voiced=Math.sqrt(energy/samples.length)>.014;this.chunks.push(samples);if(!this.speaking&&this.chunks.length>18)this.chunks=this.chunks.slice(-18);if(voiced){if(!this.speaking){this.speaking=true;this.started=now;latency('audio_captured',this.session.participant.id,{audioCapturedAt:now});}this.lastVoice=now;}if(this.boundary.update(voiced,now,samples.length/context.sampleRate*1000)&&this.speaking)this.commit();if(!this.speaking&&now-this.lastVoice>15000){this.send({type:'input_audio_buffer.clear'});this.lastVoice=now;}};
- source.connect(capture);const silent=context.createGain();silent.gain.value=0;capture.connect(silent).connect(context.destination);}
- private send(message:unknown){this.connection?.send(message);}
- private commit(){if(this.connection?.ready&&this.speaking){this.pending++;const chunks=this.chunks;this.chunks=[];this.turnAudio.push(chunks.length?this.accurate(chunks):Promise.resolve(null));this.turnTimings.push({audioCapturedAt:this.started,audioReceivedAt:this.started});this.send({type:'input_audio_buffer.commit'});this.speaking=false;this.boundary.reset();}}
- private async accurate(chunks:Float32Array[]){try{const body=new FormData();body.append('audio',new Blob([wavFromSamples(chunks,this.context?.sampleRate||24000)],{type:'audio/wav'}),'speech.wav');body.append('language',this.spokenLanguage);body.append('audioAt',String(this.started));const r=await fetch(`/api${endpoint(this.session,'/final-transcription')}`,{method:'POST',headers:{Authorization:`Bearer ${this.session.token}`},body,signal:AbortSignal.timeout(18000)});if(!r.ok)return null;return await r.json() as {text:string;language?:string};}catch{return null;}}
- setLanguage(language:string){this.spokenLanguage=language;this.send({type:'session.update',session:{type:'transcription',audio:{input:{transcription:{model:this.model,delay:'minimal',...speechOptions(language)}}}}});}
- setMuted(value:boolean){this.muted=value;if(value)this.commit();if(this.track)this.track.enabled=!value;}
- private teardown(){this.boundary.reset();clearTimeout(this.connecting);clearInterval(this.meter);this.handshake?.abort();this.connection?.close();this.connection=undefined;this.turnTimings=[];this.track?.stop();void this.context?.close().catch(()=>{});this.context=undefined;this.speaking=false;this.chunks=[];this.turnAudio=[];this.partial.clear();this.corrections.clear();this.timings.clear();this.pending=0;}
- private async finalize(update:SpeechUpdate){if(this.finalized.has(update.id))return;this.finalized.add(update.id);await this.onSpeech(update);}
- private recoverPending(){const active=[...this.partial.keys()].filter(id=>!this.corrections.has(id)).at(-1);const jobs=[...this.corrections].map(([id,result])=>({id,result,fallback:this.partial.get(id)||'',timing:this.timings.get(id)}));if(this.speaking&&this.chunks.length)jobs.push({id:active||`recovered-${crypto.randomUUID()}`,result:this.accurate(this.chunks),fallback:active?this.partial.get(active)||'':'',timing:active?this.timings.get(active):{audioCapturedAt:this.started}});for(const job of jobs){const task=job.result.then(async result=>{const text=result?.text||job.fallback;if(text)await this.finalize({id:job.id,text,final:true,language:result?.language||this.spokenLanguage,timing:job.timing})}).catch(error=>console.error('speech_recovery_error',error.message));this.recovery.push(task);void task.finally(()=>{this.recovery=this.recovery.filter(x=>x!==task)});}}
- private reconnect(message:string){if(this.closed||this.blocked||this.retry)return;this.recoverPending();this.teardown();this.status(`${message} Reconnecting…`);const delay=Math.min(30000,1500*2**this.failures++);this.retry=setTimeout(()=>{this.retry=undefined;void this.start()},delay);}
- stop(){if(this.stopTask)return this.stopTask;this.stopTask=(async()=>{this.closed=true;clearTimeout(this.retry);this.commit();clearInterval(this.meter);if(this.track)this.track.enabled=false;const start=Date.now();while(this.pending>0&&Date.now()-start<15000)await new Promise(resolve=>setTimeout(resolve,80));if(this.pending>0)this.recoverPending();await Promise.allSettled(this.recovery);this.teardown();})();return this.stopTask;}
+ private rotationOptions?:{enabled:boolean};
+ private async create(signal:AbortSignal):Promise<Slot>{
+  let slot:Slot|undefined;
+  try{
+   const access=await api<{value:string;model:string;rotationEnabled?:boolean}>(endpoint(this.session,'/speech-session'),{method:'POST',body:JSON.stringify({spokenLanguage:this.spokenLanguage,transport:'webrtc-v2'}),signal},this.session);
+   if(signal.aborted||this.closed)throw new Error('Speech connection canceled.');this.model=access.model;if(this.rotationOptions)this.rotationOptions.enabled=access.rotationEnabled!==false;
+   const id=crypto.randomUUID(),track=this.input.clone();track.enabled=false;
+   const connection=new RealtimeConnection(track,event=>slot&&this.receive(slot,event),()=>{if(slot){slot.failed=true;this.recover(slot);this.manager?.disconnected(slot);}});
+   let stopped=false;slot={id,connection,track,turns:new SpeechTurns(id),failed:false,activated:false,get ready(){return !stopped&&!this.failed&&connection.ready;},close(){if(stopped)return;stopped=true;track.stop();connection.close();}};
+   const cancel=()=>slot?.close();signal.addEventListener('abort',cancel,{once:true});
+   try{await connection.connect(access.value);await connection.configure(this.configuration(),signal);}finally{signal.removeEventListener('abort',cancel);}
+   if(signal.aborted||this.closed||!slot.ready)throw new Error('Speech connection canceled.');
+   // The replacement has received only silence. Configuration is acknowledged before activation.
+   await connection.clearInput(signal);return slot;
+  }catch(error){slot?.close();if(error instanceof ApiError&&[401,403,409].includes(error.status)){this.blocked=true;this.manager?.cancelRotation();this.status(error.message);}throw error;}
+ }
+ private configuration(){return {type:'transcription',audio:{input:{transcription:{model:this.model,delay:'minimal',...speechOptions(this.spokenLanguage)},turn_detection:null}}};}
+ private receive(slot:Slot,event:RealtimeEvent){
+  const id=typeof event.item_id==='string'?event.item_id:undefined;
+  latency('speech_provider_event',this.session.participant.id,{type:event.type,sessionId:slot.id,code:(event.error as {code?:string})?.code});
+  if(event.type==='error'){
+   const error=event.error as {code?:string;message?:string};if(error?.code==='input_audio_buffer_commit_empty')return;
+   slot.failed=true;if(slot===this.manager?.active){this.recover(slot);this.manager.disconnected(slot);}return;
+  }
+  if(!id||!slot.activated)return;
+  if(event.type==='input_audio_buffer.committed'){slot.turns.item(id,true);return;}
+  if(!event.type.startsWith('conversation.item.input_audio_transcription.'))return;
+  const turn=slot.turns.item(id);if(turn.finalized)return;
+  if(event.type.endsWith('.delta')){turn.partial+=String(event.delta||'');latency('transcription_partial',`${this.session.participant.id}:${turn.id}`,{...turn.timing});void this.onSpeech({id:turn.id,text:turn.partial,final:false,language:this.spokenLanguage,timing:turn.timing});}
+  if(event.type.endsWith('.completed')){turn.partial=String(event.transcript||turn.partial);void this.complete(slot,turn);}
+ }
+ private async complete(slot:Slot,turn:AudioTurn){
+  if(turn.completion)return turn.completion;
+  turn.completion=(async()=>{const corrected=await turn.correction;const text=(corrected?.text||turn.partial).trim();if(!text||!slot.turns.finish(turn))return;await this.onSpeech({id:turn.id,text,final:true,language:corrected?.language||this.spokenLanguage,timing:turn.timing});})();return turn.completion;
+ }
+ private async startMeter(){
+  this.meterTrack=this.input.clone();const context=this.context=new AudioContext({sampleRate:24000});await context.resume();await context.audioWorklet.addModule('/pcm-capture.js');if(this.closed)return;
+  const source=context.createMediaStreamSource(new MediaStream([this.meterTrack])),capture=new AudioWorkletNode(context,'gti-pcm-capture');
+  capture.port.onmessage=event=>{
+   if(this.closed||this.muted)return;const slot=this.manager?.active;if(!slot?.ready)return;
+   const samples=event.data as Float32Array,now=Date.now();let energy=0;for(const value of samples)energy+=value*value;
+   const voiced=Math.sqrt(energy/samples.length)>.014;this.chunks.push(samples);if(!this.speaking&&this.chunks.length>18)this.chunks=this.chunks.slice(-18);
+   if(voiced){if(!this.speaking){this.speaking=true;this.started=now;slot.turns.open(now);latency('audio_captured',this.session.participant.id,{audioCapturedAt:now});}this.lastVoice=now;}
+   if(this.boundary.update(voiced,now,samples.length/context.sampleRate*1000)&&this.speaking)this.commit();
+   if(!this.speaking){this.manager?.atBoundary();if(now-this.lastVoice>15000){this.manager?.active?.connection.send({type:'input_audio_buffer.clear'});this.lastVoice=now;}}
+  };
+  source.connect(capture);const silent=context.createGain();silent.gain.value=0;capture.connect(silent).connect(context.destination);
+ }
+ private commit(){const slot=this.manager?.active;if(!slot||!this.speaking)return;const chunks=this.chunks;this.chunks=[];const turn=slot.turns.commit(chunks.length?this.accurate(chunks,this.started):Promise.resolve(null));latency('audio_committed',`${this.session.participant.id}:${turn.id}`,{sessionId:slot.id,audioCapturedAt:this.started});if(slot.ready)slot.connection.send({type:'input_audio_buffer.commit'});this.speaking=false;this.boundary.reset();this.manager?.atBoundary();}
+ private async accurate(chunks:Float32Array[],at:number):Promise<Recognition>{try{const body=new FormData();body.append('audio',new Blob([wavFromSamples(chunks,this.context?.sampleRate||24000)],{type:'audio/wav'}),'speech.wav');body.append('language',this.spokenLanguage);body.append('audioAt',String(at));const r=await fetch(`/api${endpoint(this.session,'/final-transcription')}`,{method:'POST',headers:{Authorization:`Bearer ${this.session.token}`},body,signal:AbortSignal.timeout(18000)});if(!r.ok)return null;return await r.json() as Exclude<Recognition,null>;}catch{return null;}}
+ setLanguage(language:string){this.spokenLanguage=language;this.manager?.configure(slot=>slot.connection.send({type:'session.update',session:this.configuration()}));}
+ setMuted(value:boolean){if(value)this.commit();this.muted=value;const slot=this.manager?.active;if(slot)slot.track.enabled=!value;if(value)this.manager?.atBoundary();}
+ private recover(slot:Slot){if(this.manager?.active===slot&&this.speaking)this.commit();for(const turn of slot.turns.pending)void this.complete(slot,turn).catch(error=>console.error('speech_recovery_error',error.message));}
+ private async drain(slot:Slot){const start=Date.now();while(slot.turns.pending.length&&Date.now()-start<15000&&!slot.failed)await new Promise(resolve=>setTimeout(resolve,80));this.recover(slot);await Promise.allSettled([...slot.turns.turns].map(t=>t.completion).filter(Boolean));}
+ stop(){if(this.stopTask)return this.stopTask;this.stopTask=(async()=>{this.manager?.cancelRotation();this.commit();this.closed=true;if(import.meta.env.DEV)window.removeEventListener('gti:test:rotate-speech',this.force);const active=this.manager?.active;if(active){active.track.enabled=false;await this.drain(active);}this.meterTrack?.stop();await this.context?.close().catch(()=>{});await this.manager?.close();})();return this.stopTask;}
 }

@@ -1,0 +1,5 @@
+import {expect,it} from 'vitest';
+import {SpeechTurns} from '../src/audio/speech-turns';
+it('keeps a single canonical identity across partial, commit, final and recovery',()=>{const ledger=new SpeechTurns('session-a');const turn=ledger.open(100);expect(ledger.item('provider-1')).toBe(turn);ledger.commit(Promise.resolve({text:'full audio'}));expect(ledger.item('provider-1',true)).toBe(turn);expect(ledger.finish(turn)).toBe(true);expect(ledger.finish(turn)).toBe(false);expect(ledger.pending).toEqual([]);});
+it('matches delayed/out-of-order provider finals to their original committed audio',()=>{const l=new SpeechTurns('session-a');const a=l.open(1);l.commit(Promise.resolve(null));const b=l.open(2);l.commit(Promise.resolve(null));expect(l.item('item-a',true)).toBe(a);expect(l.item('item-b',true)).toBe(b);expect(l.item('item-b')).toBe(b);expect(l.item('item-a')).toBe(a);});
+it('does not collide when a replacement reuses a provider item ID',()=>{const a=new SpeechTurns('old'),b=new SpeechTurns('new');expect(a.item('same').id).not.toBe(b.item('same').id);});

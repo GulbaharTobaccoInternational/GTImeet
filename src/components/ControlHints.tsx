@@ -36,5 +36,5 @@ export function ControlHints(){
     hint.anchor.setAttribute('aria-describedby',[previous,'meeting-control-hint'].filter(Boolean).join(' '));
     return()=>{if(previous)hint.anchor.setAttribute('aria-describedby',previous);else hint.anchor.removeAttribute('aria-describedby')};
   },[hint]);
-  return hint?createPortal(<div ref={bubble} id="meeting-control-hint" className="control-hint" role={hint.touch?'status':'tooltip'} style={position}>{hint.label}</div>,document.body):null;
+  return hint?createPortal(<div ref={bubble} id="meeting-control-hint" className="control-hint" role={hint.touch?'status':'tooltip'} style={position}>{hint.label}</div>,document.fullscreenElement||document.body):null;
 }
