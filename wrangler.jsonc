@@ -5,11 +5,12 @@
  "compatibility_date":"2026-09-18",
  "compatibility_flags":["nodejs_compat"],
  "assets":{"directory":"./dist","binding":"ASSETS","not_found_handling":"single-page-application","run_worker_first":["/api/*"]},
- "durable_objects":{"bindings":[{"name":"SCREEN_SHARE_FLOOR","class_name":"ScreenShareFloor"}]},
+ "durable_objects":{"bindings":[{"name":"MEETING_LIFECYCLE","class_name":"MeetingLifecycle"},{"name":"SCREEN_SHARE_FLOOR","class_name":"ScreenShareFloor"}]},
  "migrations":[
   {"tag":"screen-share-floor-v1","new_sqlite_classes":["ScreenShareFloor"]},
   {"tag":"rollback-to-baseline-2026-09-23","deleted_classes":["ScreenShareFloor"]},
-  {"tag":"screen-share-floor-v2","new_sqlite_classes":["ScreenShareFloor"]}
+  {"tag":"screen-share-floor-v2","new_sqlite_classes":["ScreenShareFloor"]},
+  {"tag":"meeting-lifecycle-v1","new_sqlite_classes":["MeetingLifecycle"]}
  ],
  "observability":{"enabled":true},
  "triggers":{"crons":["*/5 * * * *"]}

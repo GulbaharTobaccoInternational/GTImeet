@@ -25,7 +25,7 @@ export function CompactCaptions({captions, visible}: {captions: Caption[]; visib
     const timer = setTimeout(() => setFresh(false), Math.max(0, 14000 - age));
     return () => clearTimeout(timer);
   }, [latest?.id, latest?.text, latest?.updatedAt]);
-  useLayoutEffect(()=>{if(!visible||!fresh||!latest?.text)return;const frame=requestAnimationFrame(()=>latency('client_rendered',`${latest.participantId}:${latest.id}`,{requestId:latest.requestId,...latest.timing,final:latest.final,target:latest.language,surface:'overlay'}));return()=>cancelAnimationFrame(frame)},[visible,fresh,latest?.text,latest?.requestId,latest?.final]);
+  useLayoutEffect(()=>{if(!visible||!fresh||!latest?.text)return;const frame=requestAnimationFrame(()=>latency('client_rendered',`${latest.participantId}:${latest.id}`,{requestId:latest.requestId,...latest.timing,characters:latest.text.length,words:latest.text.trim().split(/\s+/).length,final:latest.final,target:latest.language,surface:'overlay'}));return()=>cancelAnimationFrame(frame)},[visible,fresh,latest?.text,latest?.requestId,latest?.final]);
   if (!visible || !latest) return null;
   return <div className={`compact-captions ${fresh ? 'is-current' : ''}`} aria-hidden={!fresh} data-caption-id={latest.id}>
     <span className="compact-caption-speaker">{latest.speaker}</span>

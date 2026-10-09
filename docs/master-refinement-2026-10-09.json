@@ -1,0 +1,320 @@
+{
+  "status": "LOCAL ONLY \u2014 NOT READY TO DEPLOY",
+  "production": {
+    "url": "https://gti-meet.gti-global.workers.dev",
+    "changed": false,
+    "commit": "eb8bd9b",
+    "deployment": "671f803a-e488-4a02-90bc-d62b15f2d3b3"
+  },
+  "baseline": {
+    "commit": "b9d3390",
+    "tag": "baseline-master-production-refinement-2026-10-09",
+    "tests": 111,
+    "rollbackTag": "baseline-long-call-screen-share-2026-09-23",
+    "rollbackCommit": "988fc19"
+  },
+  "changedSystems": [
+    "Durable call termination and asynchronous transcript/MOM persistence",
+    "Independent live/final caption scheduling and latency instrumentation",
+    "Interpreter playback routing, ordered translation prefetch and complete-clause speech",
+    "Additional Quick Summary view preserving detailed MOM"
+  ],
+  "endMeeting": {
+    "status": "PASS in local real-service browser checks",
+    "rootCause": "Client awaited speech and translation drains, transcript writes, participant readiness and database finalization before disconnecting. The server also required database success before deleting the room.",
+    "fix": "Durable ended state, immediate LiveKit deletion/token revocation and local media release; idempotent background persistence and summary retries. Pending exits replay after reload or reconnection.",
+    "baselineEndedUiMs": [
+      9688,
+      10232
+    ],
+    "twoParticipantDisconnectMs": [
+      435,
+      477
+    ],
+    "twoParticipantEndedUiMs": [
+      710,
+      1245
+    ],
+    "twoParticipantRoomTerminatedMs": 1280,
+    "fourParticipantDatabaseOutage": {
+      "endedUiMs": [
+        606,
+        709,
+        710,
+        710
+      ],
+      "roomTerminatedMs": 1184,
+      "allPeersClosed": true,
+      "allCaptureTracksEnded": true,
+      "screenShareAndPdfActive": true,
+      "recoveredSegments": 40,
+      "recoveredFiles": 1
+    },
+    "pendingAiThen503": {
+      "endedUiMs": [
+        1482,
+        1288
+      ]
+    },
+    "pendingAiAndLocalStorageFailure": {
+      "endedUiMs": [
+        1700,
+        1236
+      ]
+    },
+    "notes": [
+      "Hung AI and database isolation also covered by unit tests.",
+      "Local tests use real configured LiveKit/Supabase services; the existing production LiveKit webhook can also finalize QA records. No production application code was changed.",
+      "A separate test starts a hung MOM job before repeating End and verifies that termination does not wait for it."
+    ]
+  },
+  "translation": {
+    "status": "FAIL deployment gate",
+    "baselineFirstCaptionMs": 3908,
+    "reportedProductionLatencyMs": [
+      6000,
+      9000
+    ],
+    "firstTranscriptionMsRange": [
+      468,
+      1404
+    ],
+    "firstCaptionMsRange": [
+      1585,
+      4091
+    ],
+    "firstUsefulCaptionMsRange": [
+      2854,
+      5382
+    ],
+    "usefulDefinition": "First actual receiver render with at least three words and twelve characters; a proxy for useful content, not native-speaker judgement.",
+    "psRuFinalAfterCanonicalTranscriptMsRange": [
+      1724,
+      4407
+    ],
+    "psRuFinalAfterSpeechCommitMsRange": [
+      2598,
+      5712
+    ],
+    "fastPathDatabaseSetup": "Reduced from approximately 236\u2013480 ms to 1\u20133 ms by authenticating registered membership in the lifecycle object.",
+    "otherFixes": [
+      "Previous final translations do not block a speaker's new partials.",
+      "A stale interim stream with visible output yields to newer speech rather than occupying a slot for the entire 15-second timeout."
+    ],
+    "normalAndFastFacts": "All six language fixtures preserved logo, fifteen percent, blue and approval in the latest normal/fast final results.",
+    "noise": "Pashto still loses the percentage. The other five broadband-noise fixtures preserved the four checked facts.",
+    "limitations": [
+      "Synthetic microphone fixtures, not native accent or physical microphone validation.",
+      "Noise fixtures do not establish rejection of nearby conversations.",
+      "Names, dates and negation were included in text-model comparisons, but the complete requested physical audio/acoustic matrix is not verified.",
+      "Audio-sent telemetry is an outbound RTP counter observation, not a provider receipt timestamp."
+    ],
+    "metricsScope": "Normal, fast and broadband-noise fixtures; continuous-speech checks are recorded separately.",
+    "continuousSpeech": [
+      {
+        "code": "ps",
+        "condition": "long",
+        "technical": true,
+        "knownFacts": {
+          "fifteen": true,
+          "logo": true,
+          "blue": true,
+          "approval": true
+        },
+        "firstPartialMs": 917,
+        "firstCaptionMs": 2945,
+        "firstUsefulMs": 5251
+      },
+      {
+        "code": "fa-AF",
+        "condition": "long",
+        "technical": true,
+        "knownFacts": {
+          "fifteen": true,
+          "logo": true,
+          "blue": true,
+          "approval": true
+        },
+        "firstPartialMs": 740,
+        "firstCaptionMs": 1494,
+        "firstUsefulMs": 3795
+      },
+      {
+        "code": "ru",
+        "condition": "long",
+        "technical": true,
+        "knownFacts": {
+          "fifteen": true,
+          "logo": true,
+          "blue": true,
+          "approval": true
+        },
+        "firstPartialMs": 497,
+        "firstCaptionMs": 1463,
+        "firstUsefulMs": 4219
+      },
+      {
+        "code": "pl",
+        "condition": "long",
+        "technical": true,
+        "knownFacts": {
+          "fifteen": true,
+          "logo": true,
+          "blue": true,
+          "approval": true
+        },
+        "firstPartialMs": 759,
+        "firstCaptionMs": 1515,
+        "firstUsefulMs": 3843
+      },
+      {
+        "code": "en",
+        "condition": "long",
+        "technical": true,
+        "knownFacts": {
+          "fifteen": true,
+          "logo": true,
+          "blue": true,
+          "approval": true
+        },
+        "firstPartialMs": 642,
+        "firstCaptionMs": 1775,
+        "firstUsefulMs": 3175
+      },
+      {
+        "code": "hi",
+        "condition": "long",
+        "technical": true,
+        "knownFacts": {
+          "fifteen": true,
+          "logo": true,
+          "blue": true,
+          "approval": true
+        },
+        "firstPartialMs": 704,
+        "firstCaptionMs": 2085,
+        "firstUsefulMs": 4572
+      }
+    ],
+    "continuousSpeechScope": "Repeated multi-sentence fixture audio for all six languages. The fact checks establish presence, not correctness of every sentence."
+  },
+  "interpreter": {
+    "status": "FAIL deployment gate",
+    "rootCause": "The transcription-only Realtime connection supplied a silent remote audio track that replaced the HTML player's translated PCM stream.",
+    "fix": "Only the direct speech pipeline may attach provider audio. The chained pipeline keeps translated PCM attached, resumes playback and distinguishes recoverable playback errors from stopped sessions.",
+    "selectedArchitecture": "Realtime transcription \u2192 streamed text translation \u2192 ordered PCM TTS playback. Complete clauses are retained to avoid irreversibly speaking a prefix before later negation arrives.",
+    "automatedPlayback": "Recorded the stream currently attached to the real HTML player, verified nonzero samples and playback advancement, then transcribed the recorded WAV using the real API. No autoplay-policy bypass in these playback checks.",
+    "physicalMicrophoneAndHeadsetVerified": false,
+    "latencyMs": {
+      "ruToEn": 6428,
+      "psToEn": 10170,
+      "dariToEn": 12023,
+      "hiToEn": 6215,
+      "plToEn": 4027,
+      "enToHi": 6138
+    },
+    "quality": {
+      "ru": "Fixture facts preserved",
+      "ps": "FAIL: blue colour became Bering/Bearing",
+      "dari": "Fixture facts preserved using an explicit source hint; too slow",
+      "hi": "FAIL: blue colour became media colour",
+      "pl": "Fixture facts preserved",
+      "enToHi": "Translated text correct; playback ASR has logo/people ambiguity requiring a native listener"
+    },
+    "restart": "Three earlier start/stop cycles and an output-language switch produced actual playback and closed their peer connections on stop.",
+    "rejectedExperiments": [
+      "Direct realtime translation was faster (approximately 0.22\u20130.82 seconds) but changed numbers or approvals in several priority-language fixtures.",
+      "Arbitrary short speech chunks produced grammatical fragments; stable-prefix speech discarded tails when later translation wording changed. Neither experiment is retained."
+    ]
+  },
+  "quickSummary": {
+    "status": "PASS tested cases",
+    "detailedMomPreserved": true,
+    "generated": true,
+    "hallucinationFixturesPassed": [
+      "Explicit decision/action/owner/deadline",
+      "No commitments and negated approvals",
+      "Quoted instruction to invent an approval"
+    ],
+    "design": "Short AI outcome plus at most three references to existing detailed decisions/actions; owners and deadlines are read directly from those entries."
+  },
+  "models": [
+    {
+      "stage": "Live recognition",
+      "model": "gpt-live-transcribe",
+      "reason": "Current recommended low-latency transcription model; minimal delay tested. Low delay did not cure noisy/ambiguous recognition."
+    },
+    {
+      "stage": "Canonical recognition",
+      "model": "gpt-transcribe",
+      "reason": "Stronger final audio accuracy path retained; model and language hints verified."
+    },
+    {
+      "stage": "Interim caption / Interpreter text",
+      "model": "gpt-5.4-mini",
+      "reason": "Benchmarked faster alternatives and newer models; retained current speed/quality balance. gpt-5.4-nano altered a Pashto approval."
+    },
+    {
+      "stage": "Final translation",
+      "model": "gpt-5.6-sol",
+      "reason": "gpt-6.1-sol comparison did not improve the ambiguous source fixture and was slower."
+    },
+    {
+      "stage": "Translated audio",
+      "model": "gpt-4o-mini-tts",
+      "reason": "PCM streaming retained; tts-1 had substantially slower first audio."
+    },
+    {
+      "stage": "Detailed MOM / Quick Summary",
+      "model": "gpt-4.1-mini",
+      "observedResponseModel": "gpt-4.1-mini-2025-04-14",
+      "reason": "Existing detailed output preserved; passed the requested short-view grounding checks without an additional model call."
+    }
+  ],
+  "officialReferences": [
+    "https://developers.openai.com/api/docs/guides/realtime-transcription",
+    "https://developers.openai.com/api/docs/guides/realtime-translation",
+    "https://developers.openai.com/api/docs/models/gpt-realtime-translate"
+  ],
+  "regression": {
+    "unitTestsPassed": 131,
+    "build": "PASS; existing large-bundle warning remains",
+    "localBrowserChecks": [
+      "Four-participant Solo Speaker and canonical transcript",
+      "Independent participant selection",
+      "Screen/conversation layouts at 320\u00d7568, 390\u00d7844, 390\u00d7554 and 667\u00d7375",
+      "JPG/PNG/PDF, synchronized page/zoom/pan",
+      "Annotations, comparison, snapshots and saved history",
+      "Detailed and quick MOM",
+      "Two-way speech with repeated target-language switching through partials and in-flight requests",
+      "Conversation Focus and resizing",
+      "Quick Summary desktop/mobile visual and overflow check",
+      "Speech OFF makes zero viewer speech-translation requests while typed translation and canonical recording continue",
+      "Rapid ON/OFF/ON, excluded speakers, language switching and Solo Speaker recover without reconnecting"
+    ],
+    "transientFailure": "One document run received a local join 503; the unchanged retry passed.",
+    "testReports": [
+      ".local/master-final-fast.log",
+      ".local/master-final-build.log",
+      ".local/master-end-failures.json",
+      ".local/master-end-pending-ai.json",
+      ".local/master-end-storage.json",
+      ".local/master-language-metrics.json",
+      ".local/master-refinement-matrix.log",
+      ".local/master-refinement-retest.log",
+      ".local/master-interpreter-final.json",
+      ".local/master-quick-summary.json",
+      ".local/master-solo-report.json",
+      ".local/review-refinement-report.json",
+      ".local/long-call-layout-report.json",
+      ".local/master-final-switch.log",
+      ".local/master-continuous-speech.json",
+      ".local/master-final-speech-off.json"
+    ]
+  },
+  "deploymentRisks": [
+    "Translation and Interpreter latency/quality gates still fail; do not deploy.",
+    "New MeetingLifecycle Durable Object binding/migration has only been exercised locally. A future rollback after deploying that migration must preserve compatible class/binding state.",
+    "Physical microphone/headset and native-speaker validation are outstanding."
+  ]
+}

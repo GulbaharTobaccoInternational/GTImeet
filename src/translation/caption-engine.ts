@@ -5,9 +5,9 @@ export type SpeechEvent=Extract<RoomEvent,{type:'speech'}>;
 type Translation={spans?:InferredSpan[];text:string;source:string;final:boolean;revision:number;requestId?:string;updatedAt:number};
 type Entry={paused?:Caption|null;derived?:string;speech:SpeechEvent;revision:number;translations:Map<string,Translation>;lastRequest:number;receivedAt:number;last?:Translation&{language:string};error?:string};
 export type TranslateRequest={text:string;target:string;sourceLanguage?:string;final:boolean;segmentId:string;context:TranslationContext[]};
-export type TranslationEvent={spans?:InferredSpan[];type:string;delta?:string;text?:string;message?:string;timing?:Record<string,unknown>};
+export type TranslationEvent={model?:string;spans?:InferredSpan[];type:string;delta?:string;text?:string;message?:string;timing?:Record<string,unknown>};
 export type Translator=(input:TranslateRequest,onEvent:(event:TranslationEvent)=>void,signal:AbortSignal)=>Promise<void>;
-type Task={controller:AbortController;promise:Promise<void>;speaker:string;background:boolean};
+type Task={hasOutput?:boolean;controller:AbortController;promise:Promise<void>;speaker:string;final:boolean;background:boolean};
 export class CaptionEngine {
  private records=new Map<string,Entry>();
  private due=new Map<string,number>();
@@ -27,7 +27,8 @@ export class CaptionEngine {
   const entry:Entry=record||{speech,revision:0,translations:new Map(),lastRequest:0,receivedAt:Date.now()};
   entry.paused=this.enabled?undefined:entry.paused??null;entry.speech={...speech,at:speech.final?speech.at:record?.speech.at||speech.at};entry.receivedAt=Date.now();entry.revision++;this.records.set(key,entry);
   latency('speech_received',key,{...speech.timing,final:speech.final});
-  this.schedule(key,speech.final?0:Math.max(100,650-(Date.now()-entry.lastRequest)));this.publish();
+  const task=this.tasks.get(`${key}|${this.language}`);if(task&&!task.final&&task.hasOutput&&Date.now()-entry.lastRequest>=1200)task.controller.abort();
+  this.schedule(key,speech.final?0:Math.max(40,650-(Date.now()-entry.lastRequest)));this.publish();
  }
  restore(segments:Segment[]){
   for(const segment of segments){
@@ -53,7 +54,7 @@ export class CaptionEngine {
  private priority(key:string){const e=this.records.get(key)!;const age=Date.now()-e.receivedAt;return e.speech.final&&age>=2000&&age<60000?-1:!e.speech.final?0:age<8000?1:this.visible.has(key)?2:3;}
  private ordered(){return [...this.due.keys()].sort((a,b)=>this.priority(a)-this.priority(b)||this.records.get(b)!.speech.at-this.records.get(a)!.speech.at);}
  private schedule(key:string,delay:number){if(this.disposed||!this.enabled||!this.included(this.records.get(key)!)||this.records.get(key)!.paused!==undefined)return;const next=Date.now()+delay;this.due.set(key,Math.min(next,this.due.get(key)??Infinity));this.wake();}
- private eligible(){const busy=new Set([...this.tasks.values()].map(t=>t.speaker));const background=[...this.tasks.values()].some(t=>t.background);return this.ordered().filter(key=>{const speaker=this.records.get(key)!.speech.participantId;if(busy.has(speaker))return false;busy.add(speaker);return this.priority(key)<2||!background;});}
+ private eligible(){const busy=new Set([...this.tasks.values()].map(t=>`${t.speaker}|${t.final}`));const background=[...this.tasks.values()].some(t=>t.background);return this.ordered().filter(key=>{const speech=this.records.get(key)!.speech;if(speech.final&&[...this.due.keys()].some(other=>{const e=this.records.get(other)!;return !e.speech.final&&!e.lastRequest&&e.speech.participantId===speech.participantId;}))return false;const speaker=`${speech.participantId}|${speech.final}`;if(this.tasks.has(`${key}|${this.language}`)||busy.has(speaker))return false;busy.add(speaker);return this.priority(key)<2||!background;});}
  private wake(){clearTimeout(this.timer);if(this.disposed||!this.enabled||!this.due.size||this.tasks.size>=3)return;const eligible=this.eligible();if(eligible.length)this.timer=setTimeout(()=>this.pump(),Math.max(0,Math.min(...eligible.map(key=>this.due.get(key)!))-Date.now()));}
  private pump(){
   if(this.disposed||!this.enabled)return;
@@ -86,12 +87,13 @@ export class CaptionEngine {
   // Race cancellation independently of the transport. A hung reader must never retain a queue slot.
   const canceled=new Promise<never>((_,reject)=>controller.signal.addEventListener('abort',()=>reject(new Error(timedOut?'Translation timed out. Retrying…':'Translation canceled.')),{once:true}));
   const timeout=setTimeout(()=>{timedOut=true;controller.abort();},15000);
-  const task:Task={controller,promise:Promise.resolve(),speaker:speech.participantId,background:this.priority(key)>=2};
+  const task:Task={controller,promise:Promise.resolve(),speaker:speech.participantId,final:speech.final,background:this.priority(key)>=2};
   this.tasks.set(taskKey,task);
   const work=Promise.resolve().then(()=>{if(!current())return;return this.translate({text,target,sourceLanguage:speech.language,final:speech.final,segmentId:key,context},event=>{
    if(!current())return;
+   if(event.type==='translation.model')latency('translation_model',key,{requestId,model:event.model});
    if(event.type==='translation.started')latency('translation_started',key,{requestId,...event.timing});
-   if(event.type==='translation.delta'){if(!output)latency('translation_response',key,{requestId,...event.timing});output+=event.delta||'';paint(false);}
+   if(event.type==='translation.delta'){task.hasOutput=true;if(!output)latency('translation_response',key,{requestId,...event.timing});output+=event.delta||'';paint(false);}
    if(event.type==='translation.completed'){completed=true;output=event.text||output;spans=event.spans||[];if(!plainTranslation(output))throw new Error('Translation returned no text.');paint(speech.final,true);latency('translation_completed',key,{requestId,...event.timing});}
    if(event.type==='translation.error')throw new Error(event.message||'Translation is catching up.');
   },controller.signal);});

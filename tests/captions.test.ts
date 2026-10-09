@@ -64,3 +64,7 @@ describe('Viewer OFF isolates canonical refresh from translation',()=>{
   engine.receive({...speech('Selected fresh speech.',true,'fresh'),participantId:'b'});await vi.advanceTimersByTimeAsync(1);finish(1,'Fresh translation.');await vi.advanceTimersByTimeAsync(1);expect(engine.snapshot().filter(x=>!x.excluded)).toMatchObject([{id:'fresh',text:'Fresh translation.',final:true,pending:false}]);expect(calls).toHaveLength(2);
  });
 });
+
+it('lets a new live partial proceed while the previous turn waits for final persistence',async()=>{const {engine,calls}=setup();engine.receive(speech('The previous complete sentence.',true,'previous'));await vi.advanceTimersByTimeAsync(1);engine.receive(speech('The next sentence is beginning',false,'live'));await vi.advanceTimersByTimeAsync(100);expect(calls.map(c=>c.input.segmentId)).toEqual(['a:previous','a:live']);expect(calls[0].signal.aborted).toBe(false);});
+
+it('releases a stalled interim stream after visible output when newer speech arrives',async()=>{const {engine,calls}=setup();engine.receive(speech('Please enlarge'));await vi.advanceTimersByTimeAsync(100);calls[0].emit({type:'translation.delta',delta:'Please enlarge'});await vi.advanceTimersByTimeAsync(1300);engine.receive(speech('Please enlarge the logo by fifteen percent'));await vi.advanceTimersByTimeAsync(60);expect(calls[0].signal.aborted).toBe(true);expect(calls).toHaveLength(2);expect(calls[1].input.text).toContain('fifteen');expect(engine.snapshot()[0].text).toBe('Please enlarge');});
