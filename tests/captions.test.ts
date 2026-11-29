@@ -68,3 +68,114 @@ describe('Viewer OFF isolates canonical refresh from translation',()=>{
 it('lets a new live partial proceed while the previous turn waits for final persistence',async()=>{const {engine,calls}=setup();engine.receive(speech('The previous complete sentence.',true,'previous'));await vi.advanceTimersByTimeAsync(1);engine.receive(speech('The next sentence is beginning',false,'live'));await vi.advanceTimersByTimeAsync(100);expect(calls.map(c=>c.input.segmentId)).toEqual(['a:previous','a:live']);expect(calls[0].signal.aborted).toBe(false);});
 
 it('releases a stalled interim stream after visible output when newer speech arrives',async()=>{const {engine,calls}=setup();engine.receive(speech('Please enlarge'));await vi.advanceTimersByTimeAsync(100);calls[0].emit({type:'translation.delta',delta:'Please enlarge'});await vi.advanceTimersByTimeAsync(1300);engine.receive(speech('Please enlarge the logo by fifteen percent'));await vi.advanceTimersByTimeAsync(60);expect(calls[0].signal.aborted).toBe(true);expect(calls).toHaveLength(2);expect(calls[1].input.text).toContain('fifteen');expect(engine.snapshot()[0].text).toBe('Please enlarge');});
+
+describe('Live capacity under final-transcript backlog',()=>{
+ it('starts new speech within the 40 ms dispatch window while final translations are stalled',async()=>{
+  const {engine,calls}=setup();
+  for(const participantId of ['a','b','c'])engine.receive({...speech('An earlier final sentence.',true,'saved'),participantId});
+  await vi.advanceTimersByTimeAsync(10);
+  engine.receive({...speech('New words are arriving now',false,'live'),participantId:'d'});
+  await vi.advanceTimersByTimeAsync(40);
+  expect(calls.some(call=>call.input.segmentId==='d:live')).toBe(true);
+  expect(calls.filter(call=>call.input.final)).toHaveLength(2);
+  expect(calls.filter(call=>call.signal.aborted)).toHaveLength(0);
+ });
+ it('lets the pending final run after capacity is released without duplicating a completed translation',async()=>{
+  const {engine,calls,finish}=setup();
+  for(const participantId of ['a','b','c'])engine.receive({...speech('An earlier final sentence.',true,'saved'),participantId});
+  await vi.advanceTimersByTimeAsync(1);
+  finish(0,'Finished first translation.');await vi.advanceTimersByTimeAsync(1);
+  expect(calls).toHaveLength(3);
+  expect(new Set(calls.map(call=>call.input.segmentId)).size).toBe(3);
+ });
+ it('keeps three simultaneous live speakers independent of two stalled finals',async()=>{
+  const {engine,calls}=setup();
+  for(const participantId of ['a','b'])engine.receive({...speech('An earlier final sentence.',true,'saved'),participantId});
+  await vi.advanceTimersByTimeAsync(1);
+  for(const participantId of ['c','d','e'])engine.receive({...speech('New words are arriving now',false,'live'),participantId});
+  await vi.advanceTimersByTimeAsync(40);
+  expect(calls.filter(call=>!call.input.final)).toHaveLength(3);
+  expect(calls.filter(call=>call.input.final)).toHaveLength(2);
+ });
+});
+
+describe('Translation consumers share completed text safely',()=>{
+ it('reports the exact translated source rather than a newer ASR partial',async()=>{
+  const observer=vi.fn(),calls:{input:TranslateRequest;emit:(event:TranslationEvent)=>void;resolve:()=>void}[]=[];
+  const engine=new CaptionEngine('en',(input,emit)=>new Promise<void>(resolve=>calls.push({input,emit,resolve})),()=>{},true,observer);live.add(engine);
+  engine.receive(speech('The blue color is approved.'));
+  await vi.advanceTimersByTimeAsync(50);
+  engine.receive(speech('The blue color is approved. Change the logo later.'));
+  calls[0].emit({type:'translation.completed',text:'The blue color is approved.'});calls[0].resolve();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(observer).toHaveBeenCalledTimes(1);
+  expect(observer.mock.calls[0][0]).toMatchObject({key:'a:turn',source:'The blue color is approved.',text:'The blue color is approved.',sourceFinal:false,language:'en'});
+ });
+ it('never notifies playback consumers for OFF, old languages, restored history or disposed requests',async()=>{
+  const observer=vi.fn(),calls:{emit:(event:TranslationEvent)=>void;resolve:()=>void}[]=[];
+  const engine=new CaptionEngine('en',(_input,emit)=>new Promise<void>(resolve=>calls.push({emit,resolve})),()=>{},true,observer);live.add(engine);
+  engine.receive(speech('An old language request.',true,'first'));await vi.advanceTimersByTimeAsync(1);
+  engine.setLanguage('ru');await vi.advanceTimersByTimeAsync(1);
+  calls[0].emit({type:'translation.completed',text:'Old English output.'});calls[0].resolve();
+  engine.setEnabled(false);calls[1].emit({type:'translation.completed',text:'Canceled Russian output.'});calls[1].resolve();
+  engine.restore([{id:'b:saved',participant_id:'b',speaker:'B',original:'Saved.',language:'pl',created_at:new Date().toISOString(),translations:{en:'Old history.'}}] as Segment[]);
+  engine.setEnabled(true);engine.receive(speech('Fresh speech.',true,'next'));await vi.advanceTimersByTimeAsync(1);
+  engine.dispose();calls[2].emit({type:'translation.completed',text:'Disposed output.'});calls[2].resolve();
+  await vi.advanceTimersByTimeAsync(1);expect(observer).not.toHaveBeenCalled();
+ });
+});
+
+describe('Explicit source-language captions',()=>{
+ it('shows partials immediately without translating or withholding the latest word',async()=>{
+  const {engine,calls}=setup();engine.receive({...speech('The logo is ready'),language:'en'});await vi.advanceTimersByTimeAsync(1);
+  expect(engine.snapshot()[0]).toMatchObject({text:'The logo is ready',final:false,language:'en'});expect(calls).toHaveLength(0);
+  engine.receive({...speech('The logo is ready for review'),language:'en'});await vi.advanceTimersByTimeAsync(1);expect(engine.snapshot()[0].text).toBe('The logo is ready for review');
+  engine.receive({...speech('The logo is ready for review.',true),language:'en'});await vi.advanceTimersByTimeAsync(1);await engine.flush();expect(calls).toHaveLength(0);expect(engine.snapshot()[0]).toMatchObject({final:true,pending:false});
+ });
+ it('does not assume the language of automatic-detection speech',async()=>{const {engine,calls}=setup();engine.receive({...speech('The logo is ready.'),language:'auto'});await vi.advanceTimersByTimeAsync(50);expect(calls).toHaveLength(1)});
+ it('bypasses saturated translation capacity and still stops immediately when OFF',async()=>{
+  const {engine,calls}=setup();for(const participantId of ['a','b'])engine.receive({...speech('Final foreign words.',true,'final'),participantId});await vi.advanceTimersByTimeAsync(1);
+  for(const participantId of ['c','d','e'])engine.receive({...speech('Foreign words arriving',false,'live'),participantId});await vi.advanceTimersByTimeAsync(40);expect(calls).toHaveLength(5);
+  engine.receive({...speech('Original English words',false,'original'),participantId:'f',language:'en'});await vi.advanceTimersByTimeAsync(1);expect(engine.snapshot().find(x=>x.id==='original')?.text).toBe('Original English words');
+  engine.setEnabled(false);engine.receive({...speech('New English words',false,'off'),participantId:'f',language:'en'});await vi.advanceTimersByTimeAsync(1);expect(engine.snapshot().find(x=>x.id==='off')?.text).toBe('');expect(calls).toHaveLength(5);
+ });
+ it('corrects same-language source and inferred spans without playing restored history',async()=>{
+  const observer=vi.fn(),translate=vi.fn(),engine=new CaptionEngine('en',translate,()=>{},true,observer);live.add(engine);
+  const row={id:'a:saved',participant_id:'a',speaker:'A',original:'Send [unclear] samples.',display_original:'Send blue samples.',inferred_spans:[{start:5,end:9,original:'[unclear]',evidence:'blue samples'}],language:'en',created_at:new Date().toISOString(),translations:{en:'Old incorrect model wording.'}} as Segment;
+  engine.restore([row]);await vi.advanceTimersByTimeAsync(1);expect(engine.snapshot()[0]).toMatchObject({original:'Send [unclear] samples.',text:'Send blue samples.',spans:[{start:5,end:9}],final:true});expect(translate).not.toHaveBeenCalled();expect(observer).not.toHaveBeenCalled();
+  engine.restore([{...row,display_original:'Send red samples.',inferred_spans:[{start:5,end:8,original:'[unclear]',evidence:'red samples'}],translations:{}}]);await vi.advanceTimersByTimeAsync(1);expect(engine.snapshot()[0]).toMatchObject({text:'Send red samples.',spans:[{start:5,end:8}]});
+ });
+ it('supplies matching source-language output to the voice observer only for fresh speech',async()=>{
+  const observer=vi.fn(),engine=new CaptionEngine('en',vi.fn(),()=>{},true,observer);live.add(engine);engine.receive({...speech('Fresh English sentence.',true),language:'en'});await vi.advanceTimersByTimeAsync(1);
+  expect(observer).toHaveBeenCalledTimes(1);expect(observer.mock.calls[0][0]).toMatchObject({source:'Fresh English sentence.',text:'Fresh English sentence.',sourceFinal:true,language:'en'});
+ });
+});
+
+describe('Provider-complete speech remains distinct from corrected transcript',()=>{
+ it('translates the complete live utterance immediately without marking it canonical',async()=>{
+  const {engine,calls,finish}=setup();engine.receive({...speech('The blue color is approved'),utteranceComplete:true});await vi.advanceTimersByTimeAsync(1);
+  expect(calls[0].input).toMatchObject({text:'The blue color is approved',final:false});finish(0,'The blue color is approved.');await vi.advanceTimersByTimeAsync(1);expect(engine.snapshot()[0].final).toBe(false);
+  engine.receive(speech('The blue color was NOT approved.',true));await vi.advanceTimersByTimeAsync(1);expect(calls[1].input.final).toBe(true);finish(1,'The blue color was not approved.');await vi.advanceTimersByTimeAsync(1);expect(engine.snapshot()[0]).toMatchObject({final:true,text:'The blue color was not approved.'});
+ });
+ it('promotes an already translated identical complete clause without another API call',async()=>{
+  const observer=vi.fn(),calls:{emit:(event:TranslationEvent)=>void;resolve:()=>void}[]=[];
+  const engine=new CaptionEngine('en',(_input,emit)=>new Promise<void>(resolve=>calls.push({emit,resolve})),()=>{},true,observer);live.add(engine);
+  engine.receive(speech('A complete sentence.'));await vi.advanceTimersByTimeAsync(50);calls[0].emit({type:'translation.completed',text:'A complete sentence.'});calls[0].resolve();await vi.advanceTimersByTimeAsync(1);
+  engine.receive({...speech('A complete sentence.'),utteranceComplete:true});await vi.advanceTimersByTimeAsync(1);
+  expect(calls).toHaveLength(1);expect(observer).toHaveBeenCalledTimes(2);expect(observer.mock.calls[1][0]).toMatchObject({sourceComplete:true,sourceFinal:false,sourceLanguage:'pl',source:'A complete sentence.'});
+  engine.receive(speech('A late unfinished'));expect(engine.snapshot()[0].original).toBe('A complete sentence.');
+ });
+});
+
+describe('Immutable caption snapshots',()=>{
+ it('retains untouched caption references while new live speech changes',async()=>{
+  const {engine,finish}=setup();engine.receive(speech('History.',true,'old'));await vi.advanceTimersByTimeAsync(1);finish(0,'Old translation.');await vi.advanceTimersByTimeAsync(1);
+  const before=engine.snapshot();engine.receive(speech('Live words',false,'new'));const after=engine.snapshot();expect(after[0]).toBe(before[0]);expect(Object.isFrozen(after[0])).toBe(true);expect(Object.isFrozen(after[0].spans)).toBe(true);
+  engine.setSpeakers(['b']);expect(engine.snapshot()[0]).not.toBe(before[0]);expect(engine.snapshot()[0].excluded).toBe(true);
+ });
+ it('invalidates snapshots on errors, OFF and target-language changes',async()=>{
+  const {engine,calls,finish}=setup();engine.receive(speech('Pending sentence.',true));await vi.advanceTimersByTimeAsync(1);calls[0].emit({type:'translation.delta',delta:'Visible partial.'});const partial=engine.snapshot()[0];
+  calls[0].reject(new Error('temporary failure'));await vi.advanceTimersByTimeAsync(1);expect(engine.snapshot()[0]).not.toBe(partial);
+  engine.setEnabled(false);const paused=engine.snapshot()[0];expect(paused).toMatchObject({pending:false,translationPaused:true});engine.setLanguage('ru');expect(engine.snapshot()[0]).not.toBe(paused);expect(engine.snapshot()[0].text).toBe('Visible partial.');
+ });
+});

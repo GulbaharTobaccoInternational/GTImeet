@@ -1,4 +1,4 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 // Preserve content-hashed assets for meetings already open during a deployment.
-export default defineConfig({plugins:[react()],server:{port:5173,strictPort:true,proxy:{'/api':'http://127.0.0.1:8787'}},build:{target:'es2022',emptyOutDir:false}});
+export default defineConfig({plugins:[react()],server:{port:5173,strictPort:true,proxy:{'/api':{target:'http://127.0.0.1:8787',ws:true}}},build:{target:'es2022',emptyOutDir:false}});
