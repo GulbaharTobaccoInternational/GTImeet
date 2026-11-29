@@ -5829,261 +5829,7 @@
     },
     "quickSummary": "Meeting outcome\n\nThe blue logo was approved for retention. Three samples will be sent tomorrow by QA host. Packaging approval is still pending and was explicitly not approved.\n\nKey decisions\nThe blue logo was approved for retention.\nActions\n\nSend three samples of the approved blue logo.\n\nQA host · 2026-11-30",
     "passed": true,
-    "events": [
-      [
-        {
-          "stage": "speech_status",
-          "key": "810f93e0-5ee3-44d1-8ae4-0845b67af1b7",
-          "at": 1795954653209,
-          "message": "Starting live translation…"
-        },
-        {
-          "stage": "speech_session",
-          "key": "810f93e0-5ee3-44d1-8ae4-0845b67af1b7",
-          "at": 1795954653242,
-          "event": "creating"
-        },
-        {
-          "stage": "speech_provider_event",
-          "key": "810f93e0-5ee3-44d1-8ae4-0845b67af1b7",
-          "at": 1795954656343,
-          "type": "session.created",
-          "sessionId": "a25b2644-47df-43f6-8830-5252a6774bf1"
-        },
-        {
-          "stage": "speech_provider_event",
-          "key": "810f93e0-5ee3-44d1-8ae4-0845b67af1b7",
-          "at": 1795954656380,
-          "type": "session.updated",
-          "sessionId": "a25b2644-47df-43f6-8830-5252a6774bf1"
-        },
-        {
-          "stage": "speech_provider_event",
-          "key": "810f93e0-5ee3-44d1-8ae4-0845b67af1b7",
-          "at": 1795954656632,
-          "type": "input_audio_buffer.cleared",
-          "sessionId": "a25b2644-47df-43f6-8830-5252a6774bf1"
-        },
-        {
-          "stage": "speech_session",
-          "key": "810f93e0-5ee3-44d1-8ae4-0845b67af1b7",
-          "at": 1795954656632,
-          "event": "ready",
-          "id": "a25b2644-47df-43f6-8830-5252a6774bf1"
-        },
-        {
-          "stage": "speech_status",
-          "key": "810f93e0-5ee3-44d1-8ae4-0845b67af1b7",
-          "at": 1795954656632,
-          "message": "Live translation on",
-          "connectionState": "connected"
-        },
-        {
-          "stage": "speech_session",
-          "key": "810f93e0-5ee3-44d1-8ae4-0845b67af1b7",
-          "at": 1795954656632,
-          "event": "handover",
-          "id": "a25b2644-47df-43f6-8830-5252a6774bf1"
-        },
-        {
-          "stage": "speech_provider_event",
-          "key": "810f93e0-5ee3-44d1-8ae4-0845b67af1b7",
-          "at": 1795954656888,
-          "type": "input_audio_buffer.cleared",
-          "sessionId": "a25b2644-47df-43f6-8830-5252a6774bf1"
-        },
-        {
-          "stage": "translation_toggle",
-          "key": "810f93e0-5ee3-44d1-8ae4-0845b67af1b7",
-          "at": 1795954657841,
-          "enabled": true
-        },
-        {
-          "stage": "translation_toggle",
-          "key": "810f93e0-5ee3-44d1-8ae4-0845b67af1b7",
-          "at": 1795954658071,
-          "enabled": false
-        },
-        {
-          "stage": "client_rendered",
-          "key": "810f93e0-5ee3-44d1-8ae4-0845b67af1b7:typed_17cf5677-0d3f-4e2c-9d23-9341ec28a74e",
-          "at": 1795954658202,
-          "characters": 102,
-          "words": 18,
-          "final": true,
-          "target": "auto"
-        },
-        {
-          "stage": "speech_provider_event",
-          "key": "810f93e0-5ee3-44d1-8ae4-0845b67af1b7",
-          "at": 1795954671907,
-          "type": "input_audio_buffer.cleared",
-          "sessionId": "a25b2644-47df-43f6-8830-5252a6774bf1"
-        },
-        {
-          "stage": "meeting_exit_clicked",
-          "key": "885c8996-7b14-4e05-8e2f-dbe9b9fb4626",
-          "at": 1795954685657,
-          "end": true
-        },
-        {
-          "stage": "meeting_disconnected",
-          "key": "885c8996-7b14-4e05-8e2f-dbe9b9fb4626",
-          "at": 1795954685714
-        }
-      ],
-      [
-        {
-          "stage": "speech_status",
-          "key": "e61c0c7e-a757-49c4-b59b-27eeecae8712",
-          "at": 1795954655930,
-          "message": "Starting live translation…"
-        },
-        {
-          "stage": "speech_session",
-          "key": "e61c0c7e-a757-49c4-b59b-27eeecae8712",
-          "at": 1795954655967,
-          "event": "creating"
-        },
-        {
-          "stage": "speech_provider_event",
-          "key": "e61c0c7e-a757-49c4-b59b-27eeecae8712",
-          "at": 1795954659174,
-          "type": "session.created",
-          "sessionId": "fbcde943-9630-4f53-88da-6973697b1c6f"
-        },
-        {
-          "stage": "speech_provider_event",
-          "key": "e61c0c7e-a757-49c4-b59b-27eeecae8712",
-          "at": 1795954659177,
-          "type": "session.updated",
-          "sessionId": "fbcde943-9630-4f53-88da-6973697b1c6f"
-        },
-        {
-          "stage": "speech_provider_event",
-          "key": "e61c0c7e-a757-49c4-b59b-27eeecae8712",
-          "at": 1795954659418,
-          "type": "input_audio_buffer.cleared",
-          "sessionId": "fbcde943-9630-4f53-88da-6973697b1c6f"
-        },
-        {
-          "stage": "speech_session",
-          "key": "e61c0c7e-a757-49c4-b59b-27eeecae8712",
-          "at": 1795954659418,
-          "event": "ready",
-          "id": "fbcde943-9630-4f53-88da-6973697b1c6f"
-        },
-        {
-          "stage": "speech_status",
-          "key": "e61c0c7e-a757-49c4-b59b-27eeecae8712",
-          "at": 1795954659418,
-          "message": "Live translation on",
-          "connectionState": "connected"
-        },
-        {
-          "stage": "speech_session",
-          "key": "e61c0c7e-a757-49c4-b59b-27eeecae8712",
-          "at": 1795954659418,
-          "event": "handover",
-          "id": "fbcde943-9630-4f53-88da-6973697b1c6f"
-        },
-        {
-          "stage": "speech_provider_event",
-          "key": "e61c0c7e-a757-49c4-b59b-27eeecae8712",
-          "at": 1795954659698,
-          "type": "input_audio_buffer.cleared",
-          "sessionId": "fbcde943-9630-4f53-88da-6973697b1c6f"
-        },
-        {
-          "stage": "client_rendered",
-          "key": "810f93e0-5ee3-44d1-8ae4-0845b67af1b7:typed_17cf5677-0d3f-4e2c-9d23-9341ec28a74e",
-          "at": 1795954659755,
-          "characters": 102,
-          "words": 18,
-          "final": true,
-          "target": "auto"
-        },
-        {
-          "stage": "speech_provider_event",
-          "key": "e61c0c7e-a757-49c4-b59b-27eeecae8712",
-          "at": 1795954674713,
-          "type": "input_audio_buffer.cleared",
-          "sessionId": "fbcde943-9630-4f53-88da-6973697b1c6f"
-        },
-        {
-          "stage": "speech_status",
-          "key": "e61c0c7e-a757-49c4-b59b-27eeecae8712",
-          "at": 1795954681858,
-          "message": "Starting live translation…"
-        },
-        {
-          "stage": "speech_session",
-          "key": "e61c0c7e-a757-49c4-b59b-27eeecae8712",
-          "at": 1795954682278,
-          "event": "creating"
-        },
-        {
-          "stage": "speech_provider_event",
-          "key": "e61c0c7e-a757-49c4-b59b-27eeecae8712",
-          "at": 1795954684902,
-          "type": "session.created",
-          "sessionId": "6539b335-bf5f-4322-9dc0-9920018a1937"
-        },
-        {
-          "stage": "speech_provider_event",
-          "key": "e61c0c7e-a757-49c4-b59b-27eeecae8712",
-          "at": 1795954684905,
-          "type": "session.updated",
-          "sessionId": "6539b335-bf5f-4322-9dc0-9920018a1937"
-        },
-        {
-          "stage": "speech_provider_event",
-          "key": "e61c0c7e-a757-49c4-b59b-27eeecae8712",
-          "at": 1795954685165,
-          "type": "input_audio_buffer.cleared",
-          "sessionId": "6539b335-bf5f-4322-9dc0-9920018a1937"
-        },
-        {
-          "stage": "speech_session",
-          "key": "e61c0c7e-a757-49c4-b59b-27eeecae8712",
-          "at": 1795954685165,
-          "event": "ready",
-          "id": "6539b335-bf5f-4322-9dc0-9920018a1937"
-        },
-        {
-          "stage": "speech_status",
-          "key": "e61c0c7e-a757-49c4-b59b-27eeecae8712",
-          "at": 1795954685165,
-          "message": "Live translation on",
-          "connectionState": "connected"
-        },
-        {
-          "stage": "speech_session",
-          "key": "e61c0c7e-a757-49c4-b59b-27eeecae8712",
-          "at": 1795954685165,
-          "event": "handover",
-          "id": "6539b335-bf5f-4322-9dc0-9920018a1937"
-        },
-        {
-          "stage": "speech_provider_event",
-          "key": "e61c0c7e-a757-49c4-b59b-27eeecae8712",
-          "at": 1795954685421,
-          "type": "input_audio_buffer.cleared",
-          "sessionId": "6539b335-bf5f-4322-9dc0-9920018a1937"
-        },
-        {
-          "stage": "meeting_exit_clicked",
-          "key": "885c8996-7b14-4e05-8e2f-dbe9b9fb4626",
-          "at": 1795954685708,
-          "end": true
-        },
-        {
-          "stage": "meeting_disconnected",
-          "key": "885c8996-7b14-4e05-8e2f-dbe9b9fb4626",
-          "at": 1795954685742
-        }
-      ]
-    ],
+    "events": "[Raw console logs omitted; retained privately]",
     "finalState": [
       {
         "input": {
@@ -6158,22 +5904,270 @@
   "verification": null,
   "secretAuditQualification": "This is the latest retained scan, with its exact commit and timestamp. A clean current-commit scan is required again before any push.",
   "lastRecordedSecretAudit": {
-    "at": "2026-11-29T12:08:23.620Z",
-    "commit": "abf380fc39a370313c04e9646b5df33aa0b305e0",
-    "workingTreeFiles": 269,
-    "scannedGitObjects": 413,
+    "at": "2026-11-29T12:21:48.537Z",
+    "commit": "394d0e804ab7598f60bebab3403a759c265eb71f",
+    "workingTreeFiles": 270,
+    "scannedGitObjects": 448,
     "knownCredentialTypesChecked": 7,
     "literalFindings": [],
     "scans": [
       {
         "kind": "source",
         "exitCode": 0,
-        "findings": []
+        "findings": [],
+        "reviewedFalsePositives": []
       },
       {
         "kind": "history",
-        "exitCode": 0,
-        "findings": []
+        "exitCode": 1,
+        "findings": [],
+        "reviewedFalsePositives": [
+          {
+            "rule": "generic-api-key",
+            "file": "docs/emergency-translation-2026-11-29.json",
+            "line": 5836,
+            "commit": "394d0e804ab7598f60bebab3403a759c265eb71f",
+            "reason": "Exact reviewed UUID telemetry reference; not an authorization credential"
+          },
+          {
+            "rule": "generic-api-key",
+            "file": "docs/emergency-translation-2026-11-29.json",
+            "line": 5842,
+            "commit": "394d0e804ab7598f60bebab3403a759c265eb71f",
+            "reason": "Exact reviewed UUID telemetry reference; not an authorization credential"
+          },
+          {
+            "rule": "generic-api-key",
+            "file": "docs/emergency-translation-2026-11-29.json",
+            "line": 5848,
+            "commit": "394d0e804ab7598f60bebab3403a759c265eb71f",
+            "reason": "Exact reviewed UUID telemetry reference; not an authorization credential"
+          },
+          {
+            "rule": "generic-api-key",
+            "file": "docs/emergency-translation-2026-11-29.json",
+            "line": 5855,
+            "commit": "394d0e804ab7598f60bebab3403a759c265eb71f",
+            "reason": "Exact reviewed UUID telemetry reference; not an authorization credential"
+          },
+          {
+            "rule": "generic-api-key",
+            "file": "docs/emergency-translation-2026-11-29.json",
+            "line": 5862,
+            "commit": "394d0e804ab7598f60bebab3403a759c265eb71f",
+            "reason": "Exact reviewed UUID telemetry reference; not an authorization credential"
+          },
+          {
+            "rule": "generic-api-key",
+            "file": "docs/emergency-translation-2026-11-29.json",
+            "line": 5869,
+            "commit": "394d0e804ab7598f60bebab3403a759c265eb71f",
+            "reason": "Exact reviewed UUID telemetry reference; not an authorization credential"
+          },
+          {
+            "rule": "generic-api-key",
+            "file": "docs/emergency-translation-2026-11-29.json",
+            "line": 5876,
+            "commit": "394d0e804ab7598f60bebab3403a759c265eb71f",
+            "reason": "Exact reviewed UUID telemetry reference; not an authorization credential"
+          },
+          {
+            "rule": "generic-api-key",
+            "file": "docs/emergency-translation-2026-11-29.json",
+            "line": 5883,
+            "commit": "394d0e804ab7598f60bebab3403a759c265eb71f",
+            "reason": "Exact reviewed UUID telemetry reference; not an authorization credential"
+          },
+          {
+            "rule": "generic-api-key",
+            "file": "docs/emergency-translation-2026-11-29.json",
+            "line": 5890,
+            "commit": "394d0e804ab7598f60bebab3403a759c265eb71f",
+            "reason": "Exact reviewed UUID telemetry reference; not an authorization credential"
+          },
+          {
+            "rule": "generic-api-key",
+            "file": "docs/emergency-translation-2026-11-29.json",
+            "line": 5897,
+            "commit": "394d0e804ab7598f60bebab3403a759c265eb71f",
+            "reason": "Exact reviewed UUID telemetry reference; not an authorization credential"
+          },
+          {
+            "rule": "generic-api-key",
+            "file": "docs/emergency-translation-2026-11-29.json",
+            "line": 5903,
+            "commit": "394d0e804ab7598f60bebab3403a759c265eb71f",
+            "reason": "Exact reviewed UUID telemetry reference; not an authorization credential"
+          },
+          {
+            "rule": "generic-api-key",
+            "file": "docs/emergency-translation-2026-11-29.json",
+            "line": 5918,
+            "commit": "394d0e804ab7598f60bebab3403a759c265eb71f",
+            "reason": "Exact reviewed UUID telemetry reference; not an authorization credential"
+          },
+          {
+            "rule": "generic-api-key",
+            "file": "docs/emergency-translation-2026-11-29.json",
+            "line": 5925,
+            "commit": "394d0e804ab7598f60bebab3403a759c265eb71f",
+            "reason": "Exact reviewed UUID telemetry reference; not an authorization credential"
+          },
+          {
+            "rule": "generic-api-key",
+            "file": "docs/emergency-translation-2026-11-29.json",
+            "line": 5931,
+            "commit": "394d0e804ab7598f60bebab3403a759c265eb71f",
+            "reason": "Exact reviewed UUID telemetry reference; not an authorization credential"
+          },
+          {
+            "rule": "generic-api-key",
+            "file": "docs/emergency-translation-2026-11-29.json",
+            "line": 5938,
+            "commit": "394d0e804ab7598f60bebab3403a759c265eb71f",
+            "reason": "Exact reviewed UUID telemetry reference; not an authorization credential"
+          },
+          {
+            "rule": "generic-api-key",
+            "file": "docs/emergency-translation-2026-11-29.json",
+            "line": 5944,
+            "commit": "394d0e804ab7598f60bebab3403a759c265eb71f",
+            "reason": "Exact reviewed UUID telemetry reference; not an authorization credential"
+          },
+          {
+            "rule": "generic-api-key",
+            "file": "docs/emergency-translation-2026-11-29.json",
+            "line": 5950,
+            "commit": "394d0e804ab7598f60bebab3403a759c265eb71f",
+            "reason": "Exact reviewed UUID telemetry reference; not an authorization credential"
+          },
+          {
+            "rule": "generic-api-key",
+            "file": "docs/emergency-translation-2026-11-29.json",
+            "line": 5957,
+            "commit": "394d0e804ab7598f60bebab3403a759c265eb71f",
+            "reason": "Exact reviewed UUID telemetry reference; not an authorization credential"
+          },
+          {
+            "rule": "generic-api-key",
+            "file": "docs/emergency-translation-2026-11-29.json",
+            "line": 5964,
+            "commit": "394d0e804ab7598f60bebab3403a759c265eb71f",
+            "reason": "Exact reviewed UUID telemetry reference; not an authorization credential"
+          },
+          {
+            "rule": "generic-api-key",
+            "file": "docs/emergency-translation-2026-11-29.json",
+            "line": 5971,
+            "commit": "394d0e804ab7598f60bebab3403a759c265eb71f",
+            "reason": "Exact reviewed UUID telemetry reference; not an authorization credential"
+          },
+          {
+            "rule": "generic-api-key",
+            "file": "docs/emergency-translation-2026-11-29.json",
+            "line": 5978,
+            "commit": "394d0e804ab7598f60bebab3403a759c265eb71f",
+            "reason": "Exact reviewed UUID telemetry reference; not an authorization credential"
+          },
+          {
+            "rule": "generic-api-key",
+            "file": "docs/emergency-translation-2026-11-29.json",
+            "line": 5985,
+            "commit": "394d0e804ab7598f60bebab3403a759c265eb71f",
+            "reason": "Exact reviewed UUID telemetry reference; not an authorization credential"
+          },
+          {
+            "rule": "generic-api-key",
+            "file": "docs/emergency-translation-2026-11-29.json",
+            "line": 5992,
+            "commit": "394d0e804ab7598f60bebab3403a759c265eb71f",
+            "reason": "Exact reviewed UUID telemetry reference; not an authorization credential"
+          },
+          {
+            "rule": "generic-api-key",
+            "file": "docs/emergency-translation-2026-11-29.json",
+            "line": 6008,
+            "commit": "394d0e804ab7598f60bebab3403a759c265eb71f",
+            "reason": "Exact reviewed UUID telemetry reference; not an authorization credential"
+          },
+          {
+            "rule": "generic-api-key",
+            "file": "docs/emergency-translation-2026-11-29.json",
+            "line": 6015,
+            "commit": "394d0e804ab7598f60bebab3403a759c265eb71f",
+            "reason": "Exact reviewed UUID telemetry reference; not an authorization credential"
+          },
+          {
+            "rule": "generic-api-key",
+            "file": "docs/emergency-translation-2026-11-29.json",
+            "line": 6021,
+            "commit": "394d0e804ab7598f60bebab3403a759c265eb71f",
+            "reason": "Exact reviewed UUID telemetry reference; not an authorization credential"
+          },
+          {
+            "rule": "generic-api-key",
+            "file": "docs/emergency-translation-2026-11-29.json",
+            "line": 6027,
+            "commit": "394d0e804ab7598f60bebab3403a759c265eb71f",
+            "reason": "Exact reviewed UUID telemetry reference; not an authorization credential"
+          },
+          {
+            "rule": "generic-api-key",
+            "file": "docs/emergency-translation-2026-11-29.json",
+            "line": 6034,
+            "commit": "394d0e804ab7598f60bebab3403a759c265eb71f",
+            "reason": "Exact reviewed UUID telemetry reference; not an authorization credential"
+          },
+          {
+            "rule": "generic-api-key",
+            "file": "docs/emergency-translation-2026-11-29.json",
+            "line": 6041,
+            "commit": "394d0e804ab7598f60bebab3403a759c265eb71f",
+            "reason": "Exact reviewed UUID telemetry reference; not an authorization credential"
+          },
+          {
+            "rule": "generic-api-key",
+            "file": "docs/emergency-translation-2026-11-29.json",
+            "line": 6048,
+            "commit": "394d0e804ab7598f60bebab3403a759c265eb71f",
+            "reason": "Exact reviewed UUID telemetry reference; not an authorization credential"
+          },
+          {
+            "rule": "generic-api-key",
+            "file": "docs/emergency-translation-2026-11-29.json",
+            "line": 6055,
+            "commit": "394d0e804ab7598f60bebab3403a759c265eb71f",
+            "reason": "Exact reviewed UUID telemetry reference; not an authorization credential"
+          },
+          {
+            "rule": "generic-api-key",
+            "file": "docs/emergency-translation-2026-11-29.json",
+            "line": 6062,
+            "commit": "394d0e804ab7598f60bebab3403a759c265eb71f",
+            "reason": "Exact reviewed UUID telemetry reference; not an authorization credential"
+          },
+          {
+            "rule": "generic-api-key",
+            "file": "docs/emergency-translation-2026-11-29.json",
+            "line": 6069,
+            "commit": "394d0e804ab7598f60bebab3403a759c265eb71f",
+            "reason": "Exact reviewed UUID telemetry reference; not an authorization credential"
+          },
+          {
+            "rule": "generic-api-key",
+            "file": "docs/emergency-translation-2026-11-29.json",
+            "line": 6076,
+            "commit": "394d0e804ab7598f60bebab3403a759c265eb71f",
+            "reason": "Exact reviewed UUID telemetry reference; not an authorization credential"
+          },
+          {
+            "rule": "generic-api-key",
+            "file": "docs/emergency-translation-2026-11-29.json",
+            "line": 6082,
+            "commit": "394d0e804ab7598f60bebab3403a759c265eb71f",
+            "reason": "Exact reviewed UUID telemetry reference; not an authorization credential"
+          }
+        ]
       }
     ],
     "passed": true

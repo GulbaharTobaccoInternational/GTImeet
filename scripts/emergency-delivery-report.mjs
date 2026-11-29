@@ -55,7 +55,7 @@ for(const name of ['caption-forensics.json','caption-replay-review.json','asr-lo
 const secrets=Object.entries({...readEnv('.dev.vars'),...readEnv('.setup.env')}).filter(([key,value])=>/KEY|SECRET|TOKEN|PASSWORD/.test(key)&&value?.length>12).map(([,value])=>value);
 let serialized=JSON.stringify(report,(key,value)=>{
  if(/^(authorization|token|ticket|client_secret|api_key|access_token|refresh_token|password)$/i.test(key))return '[REDACTED]';
- if(key==='console'||key==='logs')return '[Raw console logs omitted; retained privately]';
+ if(key==='console'||key==='logs'||key==='events')return '[Raw console logs omitted; retained privately]';
  if(typeof value!=='string')return value;
  return value.replace(/eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g,'[REDACTED JWT]').replace(/([?&](?:ticket|token|access_token|key)=)[^&\s"']+/gi,'$1[REDACTED]');
 },2);
