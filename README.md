@@ -28,6 +28,8 @@ npm run deploy
 
 Deployment credentials live only in `.setup.env`; application secrets live only in `.dev.vars`. Neither is committed. `scripts/deploy.mjs` uploads runtime secrets directly to the user's Cloudflare account, excluding setup credentials. The canonical migrations are in `migrations/`. `npm run setup:cloud` applies the initial schema and creates private buckets.
 
+The November 29 production refinement, measurements and unresolved accuracy/latency gates are recorded in [docs/refinement-2026-11-29.json](docs/refinement-2026-11-29.json).
+
 The detailed verification record and practical limits are in [VALIDATION.md](VALIDATION.md). Production incident findings and repair evidence are in [PRODUCTION_FIXES.md](PRODUCTION_FIXES.md). The latest refinement checks, model comparisons and validation are in [MASTER_REFINEMENT_VALIDATION.md](MASTER_REFINEMENT_VALIDATION.md). Historical streaming/panel changes are in [LIVE_TRANSLATION_UPGRADE.md](LIVE_TRANSLATION_UPGRADE.md).
 
 ## Demo flow
