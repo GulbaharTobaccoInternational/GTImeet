@@ -10,7 +10,7 @@ export type TranslationEvent={model?:string;spans?:InferredSpan[];type:string;de
 /** A completed provider revision and the exact source it translated, never a newer ASR partial. */
 export type CompletedCaption={key:string;participantId:string;id:string;speaker:string;source:string;text:string;language:string;sourceLanguage?:string;sourceFinal:boolean;sourceComplete?:boolean;timing:SpeechEvent['timing'];at:number};
 export type Translator=(input:TranslateRequest,onEvent:(event:TranslationEvent)=>void,signal:AbortSignal)=>Promise<void>;
-type Task={hasOutput?:boolean;controller:AbortController;promise:Promise<void>;speaker:string;final:boolean;background:boolean};
+type Task={key:string;target:string;revision:number;text:string;startedAt:number;hasOutput?:boolean;controller:AbortController;promise:Promise<void>;speaker:string;final:boolean;background:boolean};
 export class CaptionEngine {
  private records=new Map<string,Entry>();
  private due=new Map<string,number>();
@@ -36,8 +36,8 @@ export class CaptionEngine {
   const at=speech.final?speech.at:record?.speech.at||speech.at;if(!record||record.speech.at!==at)this.orderDirty=true;
   entry.paused=this.enabled?undefined:entry.paused??null;entry.speech={...speech,at};entry.receivedAt=Date.now();entry.revision++;this.records.set(key,entry);
   latency('speech_received',key,{...speech.timing,final:speech.final});
-  const task=this.tasks.get(`${key}|${this.language}`);if(task&&!task.final&&task.hasOutput&&Date.now()-entry.lastRequest>=1200)task.controller.abort();
-  this.schedule(key,speech.final||speech.utteranceComplete||speech.language===this.language?0:Math.max(40,650-(Date.now()-entry.lastRequest)));this.publish();
+  for(const [taskKey,task]of this.tasks)if(task.key===key&&(speech.final||!task.final&&task.hasOutput&&task.text!==this.source(entry)&&Date.now()-task.startedAt>=1200))this.cancelTask(taskKey,task);
+  this.schedule(key,speech.final||speech.utteranceComplete||speech.language===this.language?0:Math.max(0,40-(Date.now()-entry.lastRequest)));this.publish();
  }
  restore(segments:Segment[]){
   for(const segment of segments){
@@ -63,8 +63,27 @@ export class CaptionEngine {
  private priority(key:string){const e=this.records.get(key)!;const age=Date.now()-e.receivedAt;return e.speech.final&&age>=2000&&age<60000?-1:!e.speech.final?0:age<8000?1:this.visible.has(key)?2:3;}
  private ordered(){return [...this.due.keys()].sort((a,b)=>this.priority(a)-this.priority(b)||this.records.get(b)!.speech.at-this.records.get(a)!.speech.at);}
  private schedule(key:string,delay:number){if(this.disposed||!this.enabled||!this.included(this.records.get(key)!)||this.records.get(key)!.paused!==undefined)return;const next=Date.now()+delay;if(!this.due.has(key))this.queuedAt.set(key,Date.now());this.due.set(key,Math.min(next,this.due.get(key)??Infinity));this.wake();}
- // Separate bounded pools: storage/final accuracy cannot occupy the three live-speech slots.
- private eligible(){const busy=new Set([...this.tasks.values()].map(t=>`${t.speaker}|${t.final}`));const background=[...this.tasks.values()].some(t=>t.background);let finals=[...this.tasks.values()].filter(t=>t.final).length,partials=this.tasks.size-finals;return this.ordered().filter(key=>{const speech=this.records.get(key)!.speech;if(speech.language===this.language)return true;if(speech.final&&(finals>=2||[...this.due.keys()].some(other=>{const e=this.records.get(other)!;return !e.speech.final&&!e.lastRequest&&e.speech.participantId===speech.participantId;}))||!speech.final&&partials>=3)return false;const speaker=`${speech.participantId}|${speech.final}`;if(this.tasks.has(`${key}|${this.language}`)||busy.has(speaker)||this.priority(key)>=2&&background)return false;busy.add(speaker);if(speech.final)finals++;else partials++;return true;});}
+ private source(entry:Entry){return entry.speech.final?(entry.derived||entry.speech.text):entry.speech.utteranceComplete||entry.speech.language===this.language?entry.speech.text:stablePartial(entry.speech.text);}
+ private cancelTask(key:string,task:Task){if(this.tasks.get(key)===task)this.tasks.delete(key);task.controller.abort();}
+ // One current revision and one newer whole-word revision may overlap. The due map
+ // holds only the latest source, never an ASR-token queue. Capacity, not a 650 ms
+ // serial request timer, bounds work; 40 ms merely coalesces adjacent source updates.
+ // Idle speakers get their first live slot before another speaker gets a second.
+ // Separate pools keep final persistence out of the three live-speech slots.
+ private eligible(){
+  const tasks=[...this.tasks.values()],counts=new Map<string,number>();for(const task of tasks){const speaker=`${task.speaker}|${task.final}`;counts.set(speaker,(counts.get(speaker)||0)+1);}
+  let background=tasks.some(task=>task.background),finals=tasks.filter(task=>task.final).length,partials=tasks.length-finals;
+  const ordered=this.ordered().sort((a,b)=>{const x=this.records.get(a)!.speech,y=this.records.get(b)!.speech;return !x.final&&!y.final?Number(!!counts.get(`${x.participantId}|false`))-Number(!!counts.get(`${y.participantId}|false`)):0;});
+  return ordered.filter(key=>{
+   const entry=this.records.get(key)!,speech=entry.speech;if(speech.language===this.language)return true;
+   const text=this.source(entry),speaker=`${speech.participantId}|${speech.final}`,count=counts.get(speaker)||0;
+   if(tasks.some(task=>task.key===key&&task.target===this.language&&task.final===speech.final&&(speech.final||task.text===text)))return false;
+   if(speech.final){if(finals>=2||count||[...this.due.keys()].some(other=>{const e=this.records.get(other)!;return !e.speech.final&&!e.lastRequest&&e.speech.participantId===speech.participantId;}))return false;}
+   else if(partials>=3||count>=2)return false;
+   if(this.priority(key)>=2&&background)return false;
+   counts.set(speaker,count+1);if(speech.final)finals++;else partials++;if(this.priority(key)>=2)background=true;return true;
+  });
+ }
  private wake(){clearTimeout(this.timer);if(this.disposed||!this.enabled||!this.due.size)return;const eligible=this.eligible();if(eligible.length)this.timer=setTimeout(()=>this.pump(),Math.max(0,Math.min(...eligible.map(key=>this.due.get(key)!))-Date.now()));}
  private pump(){
   if(this.disposed||!this.enabled)return;
@@ -74,7 +93,7 @@ export class CaptionEngine {
    const entry=this.records.get(key)!,target=this.language;
    if(entry.speech.language!==target&&this.priority(key)>=2&&[...this.tasks.values()].some(t=>t.background))continue;
    const queuedAt=this.queuedAt.get(key)??Date.now();this.due.delete(key);this.queuedAt.delete(key);const cached=entry.translations.get(target);
-   const text=entry.speech.final?(entry.derived||entry.speech.text):entry.speech.utteranceComplete||entry.speech.language===target?entry.speech.text:stablePartial(entry.speech.text);
+   const text=this.source(entry);
    if(cached?.completed&&cached.source===text&&cached.final===entry.speech.final&&entry.speech.utteranceComplete&&!cached.sourceComplete){
     const value={...cached,sourceComplete:true,revision:entry.revision};entry.translations.set(target,value);entry.last={...value,language:target};this.publish();
     if(entry.receivedAt>0)this.completed?.({key,participantId:entry.speech.participantId,id:entry.speech.id,speaker:entry.speech.speaker,source:text,text:value.text,language:target,sourceLanguage:entry.speech.language,sourceFinal:entry.speech.final,sourceComplete:true,timing:entry.speech.timing,at:Date.now()});continue;
@@ -86,11 +105,12 @@ export class CaptionEngine {
   this.wake();
  }
  private run(key:string,entry:Entry,target:string,text:string,queuedAt:number){
-  const speech={...entry.speech,text},revision=entry.revision,generation=this.generation,taskKey=`${key}|${target}`,controller=new AbortController(),requestId=crypto.randomUUID();
+  const speech={...entry.speech,text},revision=entry.revision,generation=this.generation,taskKey=`${key}|${target}|${revision}`,controller=new AbortController(),requestId=crypto.randomUUID();
   entry.lastRequest=Date.now();
+  if(speech.final)for(const [oldKey,old]of this.tasks)if(old.key===key&&!old.final)this.cancelTask(oldKey,old);
   // An explicitly declared matching language already has the requested text. Never send it to a model.
   if(speech.language===target){
-   const old=this.tasks.get(taskKey);if(old){old.controller.abort();this.tasks.delete(taskKey);}
+   for(const [oldKey,old]of this.tasks)if(old.key===key&&old.target===target)this.cancelTask(oldKey,old);
    const value:Translation={text,source:text,spans:entry.inferredSpans||[],final:speech.final,completed:true,sourceComplete:speech.utteranceComplete||speech.final,revision,requestId,updatedAt:Date.now()};entry.translations.set(target,value);entry.last={...value,language:target};entry.error=undefined;this.publish();
    latency('translation_same_language',key,{requestId,...speech.timing,final:speech.final,target,queuedAt,queueWaitMs:Date.now()-queuedAt,sourceRevision:revision});
    if(entry.receivedAt>0)this.completed?.({key,participantId:speech.participantId,id:speech.id,speaker:speech.speaker,source:text,text,language:target,sourceLanguage:speech.language,sourceFinal:speech.final,sourceComplete:speech.utteranceComplete||speech.final,timing:speech.timing,at:Date.now()});return;
@@ -100,33 +120,37 @@ export class CaptionEngine {
   let output='',spans:InferredSpan[]=[],completed=false,timedOut=false;
   const current=()=>!this.disposed&&!controller.signal.aborted&&this.enabled&&generation===this.generation;
   const paint=(final:boolean,complete=false)=>{
-   if(!current())return;const previous=entry.translations.get(target),clean=plainTranslation(output);
-   if(previous&&previous.revision>revision)return;
-   if(!complete&&!final&&previous&&previous.revision<revision&&clean.length<previous.text.length*.85)return;
+   if(!current())return false;const previous=entry.translations.get(target),clean=plainTranslation(output);
+   if(previous&&previous.revision>revision)return false;
+   if(!complete&&!final&&previous&&previous.revision<revision&&clean.length<previous.text.length*.85)return false;
    const value={text:clean,spans,source:text,final,completed:complete,sourceComplete:speech.utteranceComplete||speech.final,revision,requestId,updatedAt:Date.now()};entry.translations.set(target,value);entry.last={...value,language:target};entry.error=undefined;this.publish();
+   return true;
   };
   // Race cancellation independently of the transport. A hung reader must never retain a queue slot.
   const canceled=new Promise<never>((_,reject)=>controller.signal.addEventListener('abort',()=>reject(new Error(timedOut?'Translation timed out. Retrying…':'Translation canceled.')),{once:true}));
   const timeout=setTimeout(()=>{timedOut=true;controller.abort();},15000);
-  const task:Task={controller,promise:Promise.resolve(),speaker:speech.participantId,final:speech.final,background:this.priority(key)>=2};
+  const task:Task={key,target,revision,text,startedAt:Date.now(),controller,promise:Promise.resolve(),speaker:speech.participantId,final:speech.final,background:this.priority(key)>=2};
   this.tasks.set(taskKey,task);
   const work=Promise.resolve().then(()=>{if(!current())return;return this.translate({text,target,sourceLanguage:speech.language,final:speech.final,segmentId:key,context},event=>{
    if(!current())return;
    if(event.type==='translation.model')latency('translation_model',key,{requestId,model:event.model});
    if(event.type==='translation.started')latency('translation_started',key,{requestId,...event.timing});
    if(event.type==='translation.delta'){task.hasOutput=true;if(!output)latency('translation_response',key,{requestId,...event.timing});output+=event.delta||'';paint(false);}
-   if(event.type==='translation.completed'){completed=true;output=event.text||output;spans=event.spans||[];if(!plainTranslation(output))throw new Error('Translation returned no text.');paint(speech.final,true);latency('translation_completed',key,{requestId,...event.timing});if(current()&&entry.receivedAt>0)this.completed?.({key,participantId:speech.participantId,id:speech.id,speaker:speech.speaker,source:text,text:plainTranslation(output),language:target,sourceLanguage:speech.language,sourceFinal:speech.final,sourceComplete:speech.utteranceComplete||speech.final,timing:speech.timing,at:Date.now()});}
+   if(event.type==='translation.completed'){completed=true;output=event.text||output;spans=event.spans||[];if(!plainTranslation(output))throw new Error('Translation returned no text.');const visible=paint(speech.final,true);latency('translation_completed',key,{requestId,...event.timing});if(visible&&current()&&entry.receivedAt>0)this.completed?.({key,participantId:speech.participantId,id:speech.id,speaker:speech.speaker,source:text,text:plainTranslation(output),language:target,sourceLanguage:speech.language,sourceFinal:speech.final,sourceComplete:speech.utteranceComplete||speech.final,timing:speech.timing,at:Date.now()});}
    if(event.type==='translation.error')throw new Error(event.message||'Translation is catching up.');
   },controller.signal);});
   task.promise=Promise.race([work,canceled]).then(()=>{if(!completed&&current())throw new Error('Translation was interrupted.');}).catch(error=>{
    if(this.disposed||generation!==this.generation||controller.signal.aborted&&!timedOut)return;
-   entry.error=error instanceof Error?error.message:'Translation is catching up.';this.publish();if(!/authorized|expired/i.test(entry.error))this.schedule(key,1500);
+   // A newer raw suffix is not necessarily newer translation work: stablePartial
+   // can still select this exact source. Its failed stream must remain retryable.
+   if((entry.translations.get(target)?.revision??0)>revision||entry.revision!==revision&&this.source(entry)!==text)return;
+   entry.error=error instanceof Error?error.message:'Translation is catching up.';this.publish();this.due.delete(key);this.queuedAt.delete(key);if(!/authorized|expired/i.test(entry.error))this.schedule(key,1500);
   }).finally(()=>{
    clearTimeout(timeout);controller.abort();
    // A late callback from an old generation cannot remove its replacement.
    if(this.tasks.get(taskKey)!==task)return;
    this.tasks.delete(taskKey);
-   if(!this.disposed){if(entry.revision!==revision&&target===this.language)this.schedule(key,entry.speech.final||entry.speech.utteranceComplete?0:Math.max(0,650-(Date.now()-entry.lastRequest)));this.pump();}
+   if(!this.disposed){if(entry.revision!==revision&&target===this.language&&(!entry.error||this.source(entry)!==text))this.schedule(key,entry.speech.final||entry.speech.utteranceComplete?0:Math.max(0,40-(Date.now()-entry.lastRequest)));this.pump();}
   });
  }
  snapshot():Caption[]{return this.chronological().map(entry=>{

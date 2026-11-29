@@ -6,13 +6,17 @@ import {sign,verify,type Env} from './services';
 import {lifecycle,type LifecycleStatus} from './meeting-lifecycle';
 const requestSchema=z.object({target:z.string().max(10).refine(voiceLanguageAvailable)});
 const speechSchema=z.object({type:z.literal('speak'),id:z.string().uuid(),text:z.string().trim().min(1).max(3000),language:z.string().max(10)});
+export const meetingVoiceExperimentalEnabled=(e:Env)=>e.EXPERIMENTAL_MEETING_VOICE==='true';
+function requireExperimentalVoice(e:Env){if(!meetingVoiceExperimentalEnabled(e))throw new HTTPException(403,{message:'Translated voice is experimental and is not enabled for this deployment.'});}
 export const meetingVoiceModel=(e:Env)=>(e as Env&{OPENAI_MEETING_VOICE_MODEL?:string}).OPENAI_MEETING_VOICE_MODEL||'gpt-realtime-2.1-mini';
 /** Caller must already authenticate live meeting membership, as for live captions. */
 export async function meetingVoiceSession(request:Request,e:Env,mid:string,pid:string){
+ requireExperimentalVoice(e);
  const raw=await request.text();if(raw.length>1000)throw new HTTPException(413,{message:'This voice request is too large.'});let input:unknown;try{input=JSON.parse(raw)}catch{input=null;}const parsed=requestSchema.safeParse(input);if(!parsed.success)throw new HTTPException(400,{message:'Translated voice is not verified for this language.'});
  return Response.json({ticket:await sign(e,{kind:'meeting-voice',mid,pid,target:parsed.data.target},'60s'),model:meetingVoiceModel(e)});
 }
 export async function meetingVoiceStream(request:Request,e:Env){
+ requireExperimentalVoice(e);
  if(request.headers.get('Upgrade')?.toLowerCase()!=='websocket')throw new HTTPException(426,{message:'A translated voice connection is required.'});
  const claim=await verify(e,new URL(request.url).searchParams.get('ticket')||'');
  if(claim.kind!=='meeting-voice'||typeof claim.mid!=='string'||typeof claim.pid!=='string'||typeof claim.target!=='string'||!voiceLanguageAvailable(claim.target))throw new HTTPException(403,{message:'Translated voice access is not authorized.'});

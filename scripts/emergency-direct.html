@@ -1,0 +1,7 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Isolated direct translation measurement</title>
+<style>body{max-width:850px;margin:40px auto;font:18px system-ui}button,select{font:inherit;padding:10px}section{border:1px solid #ccc;padding:18px;margin:18px 0;min-height:60px}pre{font-size:12px;white-space:pre-wrap}</style>
+<h1>Direct speech translation measurement</h1><p>Cached audio → OpenAI translation WebRTC → browser captions and audio. No LiveKit, conversation history, or application storage. Pashto is outside this model's documented input support.</p>
+<select id="fixture"></select> <button id="start">Start bounded test</button> <button id="stop">Stop</button>
+<p id="status">Loading fixtures</p><audio id="translated-audio" controls autoplay></audio>
+<section><strong>Source transcript</strong><p id="source"></p></section><section><strong>Translated caption</strong><p id="caption"></p></section><pre id="metrics"></pre>
+<script type="module" src="/client.js"></script></html>

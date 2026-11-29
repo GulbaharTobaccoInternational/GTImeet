@@ -179,3 +179,63 @@ describe('Immutable caption snapshots',()=>{
   engine.setEnabled(false);const paused=engine.snapshot()[0];expect(paused).toMatchObject({pending:false,translationPaused:true});engine.setLanguage('ru');expect(engine.snapshot()[0]).not.toBe(paused);expect(engine.snapshot()[0].text).toBe('Visible partial.');
  });
 });
+
+describe('Bounded overlapping live revisions',()=>{
+ it('starts a newer whole-word input without waiting for the previous response, and coalesces further updates',async()=>{
+  const {engine,calls,finish}=setup();engine.receive(speech('Please increase '));await vi.advanceTimersByTimeAsync(1);
+  engine.receive(speech('Please increase the logo '));await vi.advanceTimersByTimeAsync(40);expect(calls).toHaveLength(2);expect(calls.every(c=>!c.signal.aborted)).toBe(true);
+  for(let i=1;i<=30;i++)engine.receive(speech(`Please increase the logo by ${i} percent `));
+  await vi.advanceTimersByTimeAsync(100);expect(calls).toHaveLength(2);
+  finish(0,'Please increase');await vi.advanceTimersByTimeAsync(1);expect(calls).toHaveLength(3);expect(calls[2].input.text).toBe('Please increase the logo by 30 percent');
+ });
+ it('does not retranslate an unfinished suffix or duplicate a source already in flight',async()=>{
+  const {engine,calls}=setup();engine.receive(speech('Please increase the logo b'));await vi.advanceTimersByTimeAsync(1);
+  engine.receive(speech('Please increase the logo by'));await vi.advanceTimersByTimeAsync(100);expect(calls).toHaveLength(1);
+  engine.receive(speech('Please increase the logo by '));await vi.advanceTimersByTimeAsync(1);expect(calls).toHaveLength(2);expect(calls[1].input.text).toBe('Please increase the logo by');
+ });
+ it('retries a failed stable input when only its unfinished suffix has changed',async()=>{
+  const {engine,calls,finish}=setup();engine.receive(speech('Please increase the logo b'));await vi.advanceTimersByTimeAsync(1);calls[0].emit({type:'translation.delta',delta:'Please'});
+  engine.receive(speech('Please increase the logo by'));await vi.advanceTimersByTimeAsync(50);calls[0].reject(new Error('Stream interrupted'));await vi.advanceTimersByTimeAsync(1000);expect(calls).toHaveLength(1);
+  await vi.advanceTimersByTimeAsync(501);expect(calls).toHaveLength(2);expect(calls[1].input.text).toBe('Please increase the logo');finish(1,'Please increase the logo');await vi.advanceTimersByTimeAsync(1);expect(engine.snapshot()[0].text).toBe('Please increase the logo');
+ });
+ it('keeps an aged visible stream alive when the new raw suffix selects the same stable source',async()=>{
+  const {engine,calls,finish}=setup();engine.receive(speech('Please increase the logo b'));await vi.advanceTimersByTimeAsync(1);calls[0].emit({type:'translation.delta',delta:'Please'});await vi.advanceTimersByTimeAsync(1230);
+  engine.receive(speech('Please increase the logo by'));await vi.advanceTimersByTimeAsync(100);expect(calls[0].signal.aborted).toBe(false);expect(calls).toHaveLength(1);
+  finish(0,'Please increase the logo');await vi.advanceTimersByTimeAsync(1);expect(engine.snapshot()[0].text).toBe('Please increase the logo');expect(calls).toHaveLength(1);
+ });
+ it('gives idle speakers capacity before overlapping one fast speaker and preserves both pools',async()=>{
+  const {engine,calls}=setup();for(const participantId of ['d','e'])engine.receive({...speech('Final prior speech.',true,'final'),participantId});await vi.advanceTimersByTimeAsync(1);
+  engine.receive(speech('First live words '));await vi.advanceTimersByTimeAsync(1);
+  engine.receive(speech('First live words continued '));for(const participantId of ['b','c'])engine.receive({...speech('Other live words ',false),participantId});await vi.advanceTimersByTimeAsync(50);
+  expect(calls.filter(c=>!c.input.final).map(c=>c.input.segmentId).sort()).toEqual(['a:turn','b:turn','c:turn']);expect(calls.filter(c=>c.input.final)).toHaveLength(2);
+ });
+ it('bounds continuous chunks from one speaker and frees all capacity synchronously on OFF',async()=>{
+  const {engine,calls}=setup();for(let i=0;i<20;i++)engine.receive(speech(`Continuous chunk ${i} `,false,`chunk${i}`));await vi.advanceTimersByTimeAsync(100);
+  expect(calls).toHaveLength(2);expect(calls.every(call=>call.input.segmentId.startsWith('a:'))).toBe(true);
+  engine.setEnabled(false);expect(calls.every(call=>call.signal.aborted)).toBe(true);
+  expect((engine as unknown as {tasks:Map<string,unknown>}).tasks.size).toBe(0);expect((engine as unknown as {due:Map<string,unknown>}).due.size).toBe(0);
+  engine.setEnabled(true);engine.receive({...speech('A different speaker begins ',false,'fresh'),participantId:'b'});await vi.advanceTimersByTimeAsync(1);
+  expect(calls).toHaveLength(3);expect(calls[2].input.segmentId).toBe('b:fresh');
+ });
+ it('preserves the 85 percent display guard and rejects an older completion and error after a newer paint',async()=>{
+  const observer=vi.fn(),calls:{emit:(event:TranslationEvent)=>void;resolve:()=>void;reject:(e:Error)=>void}[]=[];
+  const engine=new CaptionEngine('en',(_input,emit)=>new Promise<void>((resolve,reject)=>calls.push({emit,resolve,reject})),()=>{},true,observer);live.add(engine);
+  engine.receive(speech('Please increase the logo '));await vi.advanceTimersByTimeAsync(1);calls[0].emit({type:'translation.delta',delta:'Please increase the logo'});
+  engine.receive(speech('Please increase the logo by '));await vi.advanceTimersByTimeAsync(40);calls[1].emit({type:'translation.delta',delta:'Please'});expect(engine.snapshot()[0].text).toBe('Please increase the logo');
+  calls[1].emit({type:'translation.completed',text:'Please enlarge the logo by'});calls[1].resolve();await vi.advanceTimersByTimeAsync(1);
+  calls[0].emit({type:'translation.completed',text:'Old stale words'});calls[0].reject(new Error('Old transport failure'));await vi.advanceTimersByTimeAsync(1600);
+  expect(engine.snapshot()[0].text).toBe('Please enlarge the logo by');expect(observer.mock.calls.map(c=>c[0].text)).toEqual(['Please enlarge the logo by']);expect(calls).toHaveLength(2);
+ });
+ it('cancels both live revisions for a canonical final and flushes without duplicating it',async()=>{
+  const {engine,calls,finish}=setup();engine.receive(speech('Do not approve '));await vi.advanceTimersByTimeAsync(1);engine.receive(speech('Do not approve blue packaging '));await vi.advanceTimersByTimeAsync(40);
+  engine.receive(speech('Do not approve blue packaging yet.',true));await vi.advanceTimersByTimeAsync(1);expect(calls.slice(0,2).every(c=>c.signal.aborted)).toBe(true);expect(calls[2].input.final).toBe(true);
+  const flushing=engine.flush();finish(0,'Approve old packaging');finish(1,'Approve blue packaging');finish(2,'Do not approve blue packaging yet.');await vi.advanceTimersByTimeAsync(80);await flushing;
+  expect(engine.snapshot()[0]).toMatchObject({text:'Do not approve blue packaging yet.',final:true});expect(calls).toHaveLength(3);
+ });
+ it.each(['off','language','speakers'] as const)('invalidates all overlapping revisions synchronously on %s',async mode=>{
+  const {engine,calls,finish}=setup();engine.receive(speech('Old live words '));await vi.advanceTimersByTimeAsync(1);engine.receive(speech('Old live words continued '));await vi.advanceTimersByTimeAsync(40);
+  if(mode==='off')engine.setEnabled(false);else if(mode==='language')engine.setLanguage('ru');else engine.setSpeakers(['b']);
+  expect(calls.slice(0,2).every(c=>c.signal.aborted)).toBe(true);finish(0,'Old one');finish(1,'Old two');await vi.advanceTimersByTimeAsync(60);expect(engine.snapshot()[0].text).not.toContain('Old');
+  if(mode==='language'){expect(calls[2].input.target).toBe('ru');expect(calls).toHaveLength(3);}else expect(calls).toHaveLength(2);
+ });
+});
