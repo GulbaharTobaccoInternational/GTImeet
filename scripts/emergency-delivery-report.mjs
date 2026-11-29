@@ -33,11 +33,15 @@ const report={
  regression:read('regression-summary.json'),
  independentReview:read('independent-review.json'),
  candidateSmoke:read('candidate-smoke.json'),
+ retainedHarnessAttempts:['candidate-smoke-harness-attempt1.json','candidate-smoke-harness-attempt2.json','candidate-smoke-harness-attempt3.json','smoke-production-attempt1.json'].map(name=>({file:name,result:read(name)})).filter(x=>x.result),
+ secretExceptionReview:read('secret-exception-review.json'),
  productionSmoke:read('smoke-production.json'),
+ productionSmokeReview:read('smoke-production-review.json'),
  productionCaptions:read('captions-production.json'),
  runtimeVerification:read('runtime-verification.json'),
  interpreter:read('interpreter-production.json'),
  deployment:read('deployment.json'),verification:read('final-production-verification.json'),
+ productionLogs:read('production-log-summary.json'),
  secretAuditQualification:'This is the latest retained scan, with its exact commit and timestamp. A clean current-commit scan is required again before any push.',
  lastRecordedSecretAudit:existsSync('.local/refinement-2026-11-29-secret-audit/summary.json')?JSON.parse(readFileSync('.local/refinement-2026-11-29-secret-audit/summary.json')):null,
  limitations:[
@@ -54,8 +58,9 @@ const report={
 for(const name of ['caption-forensics.json','caption-replay-review.json','asr-low-analysis.json','pashto-text-isolation.json','direct-browser-summary.json','provider-research.json','text-transports.json','text-fast-tier.json','text-critical-facts.json','text-failed-meaning.json','integrated-comparison.json','smoke-production.json','interpreter-production.json'])if(existsSync(`${root}/${name}`))report.evidence.push({file:`${root}/${name}`,sha256:createHash('sha256').update(readFileSync(`${root}/${name}`)).digest('hex')});
 const secrets=Object.entries({...readEnv('.dev.vars'),...readEnv('.setup.env')}).filter(([key,value])=>/KEY|SECRET|TOKEN|PASSWORD/.test(key)&&value?.length>12).map(([,value])=>value);
 let serialized=JSON.stringify(report,(key,value)=>{
+ if(key==='key'&&typeof value==='string')return '[Telemetry reference omitted]';
  if(/^(authorization|token|ticket|client_secret|api_key|access_token|refresh_token|password)$/i.test(key))return '[REDACTED]';
- if(key==='console'||key==='logs'||key==='events')return '[Raw console logs omitted; retained privately]';
+ if(key==='console'||key==='logs'||key==='events')return '[Raw telemetry/logs omitted; retained privately]';
  if(typeof value!=='string')return value;
  return value.replace(/eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g,'[REDACTED JWT]').replace(/([?&](?:ticket|token|access_token|key)=)[^&\s"']+/gi,'$1[REDACTED]');
 },2);
